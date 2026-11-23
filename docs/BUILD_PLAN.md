@@ -528,7 +528,7 @@ Write findings to `docs/spikes.md`: exact field mappings (used in Step 4.4), all
 ### ✅ Checkpoint 1 — Foundation
 - [x] `pm check` clean · [x] MySQL config verified · [x] register/login/logout/me work in Swagger (`/api/docs/`)
 - [x] Error envelope + request-id + Server-Timing on all API responses · [x] `/healthz/` 200
-- [ ] CI green · [x] spikes recorded (provider decisions: Audius on; iTunes, provider artwork off; YouTube deferred)
+- [x] CI green (run #2 on `39e4fc2`) · [x] spikes recorded (provider decisions: Audius on; iTunes, provider artwork off; YouTube deferred)
 - [ ] Home-network re-checks in `docs/spikes.md` done (dev probes ran on a restricted corporate network)
 ➡ Open PR `phase-01-foundation → main`, merge.
 
