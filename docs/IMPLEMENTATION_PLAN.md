@@ -33,7 +33,7 @@ Conventions: `FR-x.y` = functional requirement, `NFR-x` = non-functional require
 - FR-1.3 Layer 1: normalized MySQL read-through cache (`SearchCache`, 24 h TTL), repeat queries < 10 ms, zero external calls.
 - FR-1.4 Layer 2: deterministic NLP + fuzzy spell-fix (`difflib`) extracting count, year, language, moods; < 2 ms.
 - FR-1.5 Layer 3: rate-guarded LLM (strict JSON) for scene prompts → playlist title + 4–5 queries + BPM/mood targets; token-bucket limiter; graceful fallback to Layer 2.
-- FR-1.6 Layer 4: parallel hydration from iTunes Search API (`country=IN`) and Audius (`/v1/tracks/search`), dedupe, bulk-insert, return a traversable playlist drawer.
+- FR-1.6 Layer 4: parallel hydration from Audius (`/v1/tracks/search`) and, only when `ITUNES_ENABLED=1`, the iTunes Search API (`country=IN`); dedupe, bulk-insert, return a traversable playlist drawer. V1 ships with iTunes disabled (see `docs/spikes.md`).
 
 **F2 – Private Preview & Room Shared Crates**
 - FR-2.1 ▶ Preview plays a 30 s sample only locally; room audio ducks to 15 % and restores afterwards.
@@ -87,7 +87,7 @@ Conventions: `FR-x.y` = functional requirement, `NFR-x` = non-functional require
 | **ADR-01** | Keep a single Django monolith with 5 apps (`accounts`, `rooms`, `catalog`, `queue_eng`, `ai_dj`) + a thin `core` app for shared utilities. Business logic lives in **service modules**, views stay thin. | Testability; concurrency logic in one place. |
 | **ADR-02** | Real-time = **versioned delta polling** (not WebSockets) in v1. `Room.state_version` is bumped in the same transaction as every mutation; clients poll `GET /state/?v=<n>&e=<last_event_id>`; unchanged → tiny payload. Adaptive interval: 2 s visible, 1 s while a skip vote is in progress or within 5 s of a track end, 6 s when tab hidden. | No Redis/ASGI needed; trivial for 2–20 listeners (~10 req/s per 20-person room). Upgrade path: SSE/Channels behind the same payload contract. |
 | **ADR-03** | **Lazy, server-authoritative track advancement.** No scheduler: any request that reads state checks `now ≥ track_started_at + playback_duration_ms + 750 ms` and performs an idempotent, locked advance (compare-and-swap on `current_queue_item_id`). | Works with zero background workers; exactly-once by design. |
-| **ADR-04** | **Playable-source resolution** per queue item at promotion time, snapshotted on `QueueItem` (`playback_source`, `playback_duration_ms`). Priority: Audius full stream → YouTube (if resolved & feature flag on) → iTunes 30 s preview. | iTunes provides only previews; the room must know the *actual* playback length to advance correctly. |
+| **ADR-04** | **Playable-source resolution** per queue item at promotion time, snapshotted on `QueueItem` (`playback_source`, `playback_duration_ms`). Priority: Audius full stream → YouTube (if resolved & feature flag on) → iTunes 30 s preview (only if `ITUNES_ENABLED`; off in V1). | iTunes provides only previews; the room must know the *actual* playback length to advance correctly. |
 | **ADR-05** | Cross-process state (LLM/provider token buckets, DRF throttles) stored in **MySQL**, not process memory: `api_rate_buckets` table with `SELECT … FOR UPDATE`, and Django `DatabaseCache` for DRF throttling. | Gunicorn runs multiple workers; an in-memory bucket would multiply the real quota. |
 | **ADR-06** | Gunicorn **`gthread`** worker class: 3 workers × 8 threads. | Hydration and LLM calls are I/O-bound (up to ~5 s); sync workers would starve the 2 s polling traffic. |
 | **ADR-07** | Add **`room_events`** (activity feed) table. | "Every listener sees what others searched and queued" + recap telemetry + delta sync of activity. |
@@ -254,8 +254,9 @@ DJANGO_SECRET_KEY=          DJANGO_DEBUG=0          DJANGO_ALLOWED_HOSTS=syncque
 DATABASE_URL=mysql://syncqueue:***@db:3306/syncqueue
 MYSQL_ROOT_PASSWORD=        MYSQL_PASSWORD=
 LLM_ENABLED=1  LLM_BASE_URL=https://.../v1  LLM_API_KEY=  LLM_MODEL=  LLM_RPM=12  LLM_RPD=900  LLM_TIMEOUT_S=4
-ITUNES_RPM=18  ITUNES_COUNTRY=IN
+ITUNES_ENABLED=0  ITUNES_RPM=18  ITUNES_COUNTRY=IN   (iTunes off until Apple terms are cleared)
 AUDIUS_APP_NAME=SyncQueue  AUDIUS_API_KEY=   (only if Audius requires it)
+PROVIDER_ARTWORK_ENABLED=0   (local placeholder covers; provider artwork hosts are not allow-listable)
 YOUTUBE_ENABLED=0  YOUTUBE_API_KEY=  YOUTUBE_DAILY_UNITS=9000
 SEARCH_CACHE_TTL_H=24  ACTIVE_WINDOW_S=30  HEARTBEAT_WRITE_S=10
 ```
@@ -524,7 +525,7 @@ class SceneTranslation(BaseModel):
 
 **Layer 4 – Parallel hydration (`hydrator.py`)**
 - Build provider tasks: up to 5 queries × 2 providers = ≤ 10 calls; `ThreadPoolExecutor(max_workers=10)`; per-call timeout 3.5 s; overall deadline 5 s; collect whatever finished.
-- iTunes: `GET https://itunes.apple.com/search?term=<q>&country=IN&media=music&entity=song&limit=25` — guarded by bucket `itunes` (≈18/min/IP); when exhausted, iTunes is skipped for that search (Audius + local catalog still answer).
+- iTunes (only when `ITUNES_ENABLED=1`; skipped entirely in V1): `GET https://itunes.apple.com/search?term=<q>&country=IN&media=music&entity=song&limit=25` — guarded by bucket `itunes` (≈18/min/IP); when exhausted, iTunes is skipped for that search (Audius + local catalog still answer).
 - Audius: discover host via `GET https://api.audius.co` (cache 10 min, rotate on failure); `GET {host}/v1/tracks/search?query=<q>&app_name=SyncQueue`; stream URL `{host}/v1/tracks/{id}/stream?app_name=SyncQueue`.
 - Local catalog: FULLTEXT `MATCH … AGAINST(… IN BOOLEAN MODE)` for each query also contributes (so offline/limited mode still works).
 - Map → `TrackDTO`, compute `dedupe_key`, estimate features (§7.8), dedupe (prefer entries with a full stream, then with artwork), filter explicit only if room setting asks (future).
@@ -826,7 +827,7 @@ Rendering rules: never `innerHTML` with server data — build nodes with `textCo
 | RBAC | object-level DRF permissions on every room-scoped view; tests per matrix cell |
 | Input | DRF serializers with bounds (q ≤ 200 chars, pct 1–100, cap 1–50, bulk ≤ 50 ids); ORM only, no raw SQL except FULLTEXT with parameters |
 | XSS | `textContent` rendering; Django autoescape in templates; CSP |
-| CSP | `default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; img-src 'self' https://*.mzstatic.com https://*.audius.co data:; media-src 'self' https://*.itunes.apple.com https://*.audius.co blob:; connect-src 'self'` (hosts remain provisional: live iTunes access timed out and Audius artwork samples used hosts outside `*.audius.co`; resolve the allow-list or proxy before rendering provider URLs) |
+| CSP | V1: `default-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self' https://api.audius.co https://creatornode.audius.co https://validator.eeba4a6ca56a0d87af802270217c2a51.r2.cloudflarestorage.com blob:; connect-src 'self'`. Exact hosts from the Phase 1 spike (`docs/spikes.md`); re-probe in Step 9.2. Provider artwork is off (placeholder covers), iTunes is off, and YouTube hosts (`script-src`/`frame-src https://www.youtube.com https://s.ytimg.com`) are added only when `YOUTUBE_ENABLED=1`. Never use wildcard provider hosts. |
 | Headers | HSTS, `X-Content-Type-Options`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` (pages), `Permissions-Policy` |
 | Abuse | DRF scoped throttles (DatabaseCache): suggest 120/min, search 20/min, vote 60/min, skip 20/min, state 120/min, join 10/min, create room 5/h |
 | Room codes | ~6.2 M space + join throttle; private rooms not listed |
@@ -931,7 +932,7 @@ Each day ends with green CI and a short demo against the exit criteria.
 - Project scaffold (§4), settings split, env loading, ruff/pytest config, docker-compose.dev with MySQL + `my.cnf`.
 - `core`: request-id & Server-Timing middleware, error envelope handler, `timeutils` (UTC ms helpers).
 - `accounts`: custom User, register/login/logout/me/csrf APIs, templates for auth pages.
-- **Spikes (time-boxed 2 h)**: verify iTunes preview & artwork hosts, Audius host discovery + stream CORS behavior, whether Audius needs an API key; record findings in CSP & adapters.
+- **Spikes (time-boxed 2 h)**: verify iTunes preview & artwork hosts, Audius host discovery + stream CORS behavior, whether Audius needs an API key; record findings in CSP & adapters. *Done — see `docs/spikes.md`: Audius enabled (stream chain + CORS verified), provider artwork and iTunes disabled, YouTube deferred.*
 - **Exit**: register/login works via browser and Swagger; CI runs on MySQL.
 
 ### Day 2 — Data layer & rooms
@@ -999,7 +1000,7 @@ Each day ends with green CI and a short demo against the exit criteria.
 |---|---|---|---|
 | R1 | iTunes/Audius audio hosts lack CORS → Web Audio analyser silent | No real visualizer | Detect & rebuild without `crossorigin`; synthetic bpm-driven visualizer; ducking falls back to `audio.volume` |
 | R2 | iTunes Search rate limit (~20 req/min/IP) | Slow/empty cold searches | Shared bucket, cache-first, local FULLTEXT + Audius still answer, `seed_catalog` off-peak |
-| R3 | Audius API changes / requires API key / host down | Full streams unavailable | Host rotation, configurable key, fallback to iTunes previews; adapters isolated |
+| R3 | Audius API changes / requires API key / host down / storage host changes | Full streams unavailable | Host rotation, configurable key, local catalog keeps answering searches; re-probe redirect hosts before CSP changes; adapters isolated (iTunes fallback only if later cleared) |
 | R4 | iTunes previews are only 30 s | Short tracks in room | Source priority prefers Audius full streams; YouTube option; UI labels "Preview" source honestly |
 | R5 | YouTube has a separate default 100 `search.list` calls/day; embed terms require verification | Few full-length hits | Lazy resolve only for #1/now playing, cache result & misses, visible ≥ 200×200 player, flag off by default |
 | R6 | LLM free-tier RPM/RPD exhaustion | Lower scene quality | Bucket + daily cap + 24 h cache + Layer-2 scene expansion map |
@@ -1008,7 +1009,7 @@ Each day ends with green CI and a short demo against the exit criteria.
 | R9 | Deadlocks between vote/skip/enqueue/advance | 500s under load | ADR-08 lock order, short transactions, retry-once decorator on MySQL 1213 deadlock errors |
 | R10 | Polling load as rooms grow | DB pressure | Version short-circuit, heartbeat write throttling, adaptive intervals; SSE upgrade path documented |
 | R11 | Sparse feature data (no BPM) | Weak Auto-DJ | Heuristic priors + provider moods + optional batched LLM enrichment; continuity term in target |
-| R12 | Provider licensing restrictions (including Apple’s promotional-content and preview-use terms) | Takedown risk | No re-hosting/downloading; verify source-specific terms and required attribution/badges before enabling; `UPLOAD` deferred |
+| R12 | Provider licensing restrictions (including Apple’s promotional-content and preview-use terms) | Takedown risk | No re-hosting/downloading; iTunes disabled until cleared; Audius API terms reviewed before any public deployment (release gate); credit artist + link Audius permalink; `UPLOAD` deferred |
 | R13 | 10-day scope pressure | Missed deadline | Must/Should split below; YouTube adapter, LLM recap polish, Playwright E2E are **Should** |
 
 **Must**: F1 (L1, L2, L4; L3 with fallback), F2, F3 (HTML5 path), F4, F5, F6 (deterministic), F7.
@@ -1043,7 +1044,7 @@ Each day ends with green CI and a short demo against the exit criteria.
 ## 18. Assumptions Made
 1. Typical room 2–20 listeners; v1 is validated up to 50.
 2. India-first catalog (`country=IN`) with multilingual lexicon; UI copy in English.
-3. Full-length playback relies on Audius (and optional YouTube); iTunes is preview-only and labeled as such.
+3. Full-length playback relies on Audius (and optional YouTube). iTunes is preview-only and disabled in V1 until Apple's usage terms are cleared; if enabled later it is labeled as a preview.
 4. The "6-character invite code" is 3 letters + 3 digits displayed with a hyphen (`NWC-842`).
 5. LLM provider is any OpenAI-compatible endpoint on a free tier; the product is fully functional without it.
 6. Uploads (`UPLOAD` source) are out of scope for v1 for licensing reasons.

@@ -514,9 +514,11 @@ jobs:
 | Audius host discovery & whether an API key/app name is now required | `GET https://api.audius.co` → pick host → `/v1/tracks/search?query=lofi&app_name=SyncQueue` |
 | Audius fields: `id`, `title`, `user.name`, `duration` (s), `genre`, `mood`, `artwork`, `play_count`; stream redirect host + CORS | inspect JSON; `HEAD /v1/tracks/{id}/stream` |
 | YouTube `search.list` cost and embed allowed for sample hits | docs + one call if a key is available |
-| Observed iTunes rate behaviour | 25 quick calls, note first 403/429 |
+| Observed iTunes rate behaviour | ~~25 quick calls, note first 403/429~~ **Waived** — never deliberately trigger a public provider's abuse limits; use published guidance and test our own limiter locally (Step 4.1) |
 
 Write findings to `docs/spikes.md`: exact field mappings (used in Step 4.4), allow-listed hosts (used in Step 4.4 URL validation and Step 9.2 CSP), CORS verdicts (used in Step 7.6).
+
+📌 **Outcome (recorded in `docs/spikes.md`)** — Audius search + full streams **enabled** (302 → 307 → 206 `audio/mpeg` chain and `Access-Control-Allow-Origin: *` verified on 12 tracks); provider artwork **disabled** (`PROVIDER_ARTWORK_ENABLED=0`, placeholder covers — hosts are arbitrary validator nodes); iTunes **disabled** (`ITUNES_ENABLED=0` — Apple terms not cleared, API unreachable from dev network); YouTube **deferred** (`YOUTUBE_ENABLED=0`). Audius API-terms review moved to the release gate (Step 10.7).
 
 🏁 **Done when** `docs/spikes.md` contains a field mapping table for each provider and a host allow-list.
 💾 `docs: record provider spike findings`
@@ -524,9 +526,10 @@ Write findings to `docs/spikes.md`: exact field mappings (used in Step 4.4), all
 ---
 
 ### ✅ Checkpoint 1 — Foundation
-- [ ] `pm check` clean · [ ] MySQL config verified · [ ] register/login/logout/me work in Swagger (`/api/docs/`)
-- [ ] Error envelope + request-id + Server-Timing on all API responses · [ ] `/healthz/` 200
-- [ ] CI green · [ ] spikes recorded
+- [x] `pm check` clean · [x] MySQL config verified · [x] register/login/logout/me work in Swagger (`/api/docs/`)
+- [x] Error envelope + request-id + Server-Timing on all API responses · [x] `/healthz/` 200
+- [ ] CI green · [x] spikes recorded (provider decisions: Audius on; iTunes, provider artwork off; YouTube deferred)
+- [ ] Home-network re-checks in `docs/spikes.md` done (dev probes ran on a restricted corporate network)
 ➡ Open PR `phase-01-foundation → main`, merge.
 
 ---
@@ -1211,12 +1214,12 @@ def translate_scene(parsed: ParsedQuery) -> tuple[SceneTranslation | None, str]:
 📁 ＋ `apps/catalog/providers/{base,itunes,audius}.py` ＋ `tests/test_providers.py`
 
 🛠 **Build**
-- `base.py`: `TrackDTO` dataclass (source, external_id, title, artist, album, genre, release_year, explicit, artwork_url, preview_url, stream_url, duration_ms, popularity, provider_moods, provider_bpm); shared `requests.Session` with `HTTPAdapter(pool_maxsize=20, max_retries=0)`; `safe_get(url, params, timeout)` enforcing `https`, allow-listed hosts, `stream=True` + 1 MB cap; `validate_media_url(url)` against host allow-list from spikes.
-- `itunes.py`: `search(term, limit=25)`; skip entirely when `try_acquire(ITUNES())` is False; map `trackId`, `trackName`, `artistName`, `collectionName`, `primaryGenreName`, `releaseDate[:4]`, `trackExplicitness == "explicit"`, `artworkUrl100.replace("100x100", "600x600")`, `previewUrl`, `trackTimeMillis`. `stream_url=None`.
-- `audius.py`: `host()` cached 10 min in module memory (`GET https://api.audius.co` → random healthy host), rotate on failure; `search(term, limit=25)` → `/v1/tracks/search?query=…&app_name=…`; map `id`, `title`, `user.name`, `genre`, `mood`, `artwork["480x480"]`, `duration*1000`, `play_count`, `stream_url = f"{host}/v1/tracks/{id}/stream?app_name=…"` (`preview_url` = same). Skip tracks with `is_streamable is False`.
+- `base.py`: `TrackDTO` dataclass (source, external_id, title, artist, album, genre, release_year, explicit, artwork_url, preview_url, stream_url, duration_ms, popularity, provider_moods, provider_bpm); shared `requests.Session` with `HTTPAdapter(pool_maxsize=20, max_retries=0)`; `safe_get(url, params, timeout)` enforcing `https`, allow-listed hosts, `stream=True` + 1 MB cap; `validate_media_url(url)` against the exact host allow-list in `docs/spikes.md` (no wildcards). `enabled_providers()` returns only sources whose flag is on (`ITUNES_ENABLED`).
+- `itunes.py` (built and unit-tested, but **never called while `ITUNES_ENABLED=0`**, the V1 default): `search(term, limit=25)`; skip entirely when `try_acquire(ITUNES())` is False; map `trackId`, `trackName`, `artistName`, `collectionName`, `primaryGenreName`, `releaseDate[:4]`, `trackExplicitness == "explicit"`, `artworkUrl100.replace("100x100", "600x600")`, `previewUrl`, `trackTimeMillis`. `stream_url=None`.
+- `audius.py`: `host()` cached 10 min in module memory (`GET https://api.audius.co` → random healthy host), rotate on failure; `search(term, limit=25)` → `/v1/tracks/search?query=…&app_name=…`; map per the `docs/spikes.md` table: `id`, `title`, `user.name`, `genre`, `mood`, `bpm`, `duration*1000`, `play_count`, `release_date[:4]`, `stream_url = f"{host}/v1/tracks/{id}/stream?app_name=…"` (`preview_url` = same). `artwork_url=""` while `PROVIDER_ARTWORK_ENABLED=0`. Skip tracks with `is_streamable is False`, `is_stream_gated`, `is_available is False`, `is_delete`, or `is_unlisted`.
 - `local.py` (from 3.8) is the third "provider".
 
-✅ **Verify** `responses`-mocked fixtures captured during the spike: field mapping, artwork upscale, non-https rejected, timeout → empty list (never raises), Audius host rotation.
+✅ **Verify** `responses`-mocked fixtures captured during the spike: field mapping, artwork upscale (iTunes), Audius artwork blank while disabled, gated/unavailable Audius tracks skipped, non-https and non-allow-listed hosts rejected, timeout → empty list (never raises), Audius host rotation, `enabled_providers()` excludes iTunes by default.
 💾 `feat(catalog): itunes and audius provider adapters`
 
 ---
@@ -1232,7 +1235,7 @@ def translate_scene(parsed: ParsedQuery) -> tuple[SceneTranslation | None, str]:
 EXECUTOR = ThreadPoolExecutor(max_workers=10, thread_name_prefix="hydrate")
 
 def hydrate(queries: list[str], parsed: ParsedQuery, deadline_s=5.0) -> list[Track]:
-    tasks = {EXECUTOR.submit(_run, prov, q): (prov, q) for q in queries[:5] for prov in (itunes, audius)}
+    tasks = {EXECUTOR.submit(_run, prov, q): (prov, q) for q in queries[:5] for prov in enabled_providers()}
     dtos: list[TrackDTO] = []
     done, not_done = wait(tasks, timeout=deadline_s)
     for f in done:
@@ -2304,7 +2307,7 @@ Each case builds a fresh room fixture so mutations don't leak. Also assert body 
 📁 ＋ `apps/core/security.py` (CSP middleware) ✎ settings `prod.py` ✎ `deploy/nginx/nginx.conf` (Step 10.2)
 
 🛠 **Build**
-- CSP middleware (no extra dependency) adding the §10 policy, with `img-src`/`media-src` hosts taken from `docs/spikes.md` allow-list; `frame-src https://www.youtube.com` only when `YOUTUBE_ENABLED`.
+- CSP middleware (no extra dependency) adding the §10 policy, with `media-src` hosts taken from the exact `docs/spikes.md` allow-list (re-run `scripts/spike_providers.py` + the redirect-chain probe first and update the list if the storage host changed); `img-src 'self' data:` while `PROVIDER_ARTWORK_ENABLED=0`; `frame-src https://www.youtube.com` only when `YOUTUBE_ENABLED`; never wildcard provider hosts.
 - `SECURE_CONTENT_TYPE_NOSNIFF`, `SECURE_REFERRER_POLICY="same-origin"`, `X_FRAME_OPTIONS="DENY"`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, HSTS in prod.
 - Verify every throttle scope is attached to its view (test with a tiny override rate → 429 `THROTTLED`).
 - Input bounds audit: every serializer has max lengths / ranges (q ≤ 200, bulk ≤ 50, pct 1–100, cap 1–50).
@@ -2493,6 +2496,7 @@ done
 🔗 Roadmap Day 10, §16
 
 🛠 **Build**
+0. **Release gate — provider terms:** before the first public deploy, read Audius' API terms (`https://audius.co/legal/api-terms`; it was Cloudflare-blocked from the dev network in Phase 1), record the review date and any attribution/usage conditions in `docs/spikes.md`, and implement required attribution. If the terms do not permit SyncQueue's use, do not deploy publicly. iTunes stays off unless written clearance exists.
 1. Run `deploy.yml` with the latest `sha-` tag.
 2. `docker compose exec web python manage.py createsuperuser`; `docker compose exec web python manage.py seed_catalog` (takes a while due to buckets).
 3. Smoke test with **3+ real devices** (laptop Chrome, Android Chrome, iPhone Safari): create, join by code, tap-to-join audio, add/vote/skip, preview ducking, Auto-DJ after emptying the queue, end room → recap.
@@ -2525,10 +2529,10 @@ git switch main; git pull
 git tag -a v1.0.0 -m "SyncQueue v1.0.0"
 git push origin v1.0.0
 ```
-4. GitHub Release notes: features, known limitations (iTunes previews 30 s, YouTube flag off by default, polling transport), link to backlog (§17).
+4. GitHub Release notes: features, known limitations (iTunes disabled pending Apple terms clearance, placeholder covers instead of provider artwork, YouTube flag off by default, polling transport), link to backlog (§17).
 
 ### ✅ Checkpoint 10 — Released 🎉
-- [ ] Public HTTPS URL · [ ] all §16 items evidenced · [ ] `v1.0.0` tagged · [ ] backups verified.
+- [ ] Audius API terms reviewed and recorded (Step 10.7.0) · [ ] Public HTTPS URL · [ ] all §16 items evidenced · [ ] `v1.0.0` tagged · [ ] backups verified.
 
 ---
 

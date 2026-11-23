@@ -141,10 +141,14 @@ SYNCQ = {
     "LLM_RPM": env.int("LLM_RPM", default=12),
     "LLM_RPD": env.int("LLM_RPD", default=900),
     "LLM_TIMEOUT_S": env.float("LLM_TIMEOUT_S", default=4.0),
+    # Off until Apple's preview/artwork terms are cleared for SyncQueue (docs/spikes.md).
+    "ITUNES_ENABLED": env.bool("ITUNES_ENABLED", default=False),
     "ITUNES_RPM": env.int("ITUNES_RPM", default=18),
     "ITUNES_COUNTRY": env("ITUNES_COUNTRY", default="IN"),
     "AUDIUS_APP_NAME": env("AUDIUS_APP_NAME", default="SyncQueue"),
     "AUDIUS_API_KEY": env("AUDIUS_API_KEY", default=""),
+    # Audius artwork is served from arbitrary validator hosts; render a local placeholder instead.
+    "PROVIDER_ARTWORK_ENABLED": env.bool("PROVIDER_ARTWORK_ENABLED", default=False),
     "YOUTUBE_ENABLED": env.bool("YOUTUBE_ENABLED", default=False),
     "YOUTUBE_API_KEY": env("YOUTUBE_API_KEY", default=""),
     "YOUTUBE_DAILY_UNITS": env.int("YOUTUBE_DAILY_UNITS", default=9000),
