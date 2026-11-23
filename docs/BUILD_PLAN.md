@@ -117,7 +117,7 @@ git push -u origin main
 ---
 
 ### ✅ Checkpoint 0
-- [ ] Toolchain installed · [ ] local/remote history merged · [ ] hygiene files committed and pushed
+- [ ] Toolchain PATH resolves Node 20 by default (machine Node 26 still takes precedence) · [x] local/remote history merged · [x] hygiene files committed and pushed
 
 ---
 
@@ -221,11 +221,13 @@ foreach ($a in 'core','accounts','rooms','catalog','queue_eng','ai_dj') {
 GRANT ALL PRIVILEGES ON `test\_syncqueue`.* TO 'syncqueue'@'%';
 FLUSH PRIVILEGES;
 ```
+- On Windows, bake `my.cnf` into a small MySQL image (`deploy/mysql/Dockerfile`, `COPY my.cnf` + `chmod 0644`) rather than bind-mounting it: Docker Desktop may present bind-mounted files as world-writable, which makes MySQL ignore the configuration. Keep the init directory mounted read-only.
 - `docker-compose.dev.yml`:
 ```yaml
 services:
   db:
-    image: mysql:8.0
+    build: { context: ./deploy/mysql }
+    image: syncqueue-mysql:8.0
     environment:
       MYSQL_DATABASE: syncqueue
       MYSQL_USER: syncqueue
@@ -233,7 +235,6 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
     ports: ["3306:3306"]
     volumes:
-      - ./deploy/mysql/my.cnf:/etc/mysql/conf.d/syncqueue.cnf:ro
       - ./deploy/mysql/init:/docker-entrypoint-initdb.d:ro
       - dbdata:/var/lib/mysql
     healthcheck:

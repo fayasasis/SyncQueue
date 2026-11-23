@@ -95,7 +95,7 @@ Conventions: `FR-x.y` = functional requirement, `NFR-x` = non-functional require
 | **ADR-09** | **Auto-DJ lookahead:** when no user-added tracks are queued, the system keeps exactly one AI pick queued *before* the current track ends. AI picks always rank below user tracks. | True zero-silence; heavy work never happens inside the advance lock. |
 | **ADR-10** | **Track features** (`bpm`, `energy_score`, `mood_tags`, `genre`, `language`) come from provider metadata when present, otherwise a deterministic heuristic estimator; optional batched LLM enrichment. Precomputed `feature_vec` JSON per track. | iTunes has no BPM/energy; Auto-DJ and recap need numbers for every track. |
 | **ADR-11** | LLM behind a **provider-agnostic interface** (OpenAI-compatible chat endpoint: Gemini Flash / Groq / OpenAI). Output validated with Pydantic; disabled cleanly if no key. | Free-tier flexibility; deterministic tests with a fake provider. |
-| **ADR-12** | **YouTube resolution is lazy and optional** (feature flag `YOUTUBE_ENABLED`). Resolve only for tracks promoted to *Now Playing* or position #1, cache on `Track`. | YouTube Data API `search.list` costs 100 units of a 10 000/day quota (~100 lookups/day). |
+| **ADR-12** | **YouTube resolution is lazy and optional** (feature flag `YOUTUBE_ENABLED`). Resolve only for tracks promoted to *Now Playing* or position #1, cache on `Track`. | Current YouTube docs list `search.list` at 1 unit/call with a separate default 100-calls/day limit; other API methods use the default 10,000-unit daily quota. |
 | **ADR-13** | Room codes: 3 letters + 3 digits from an unambiguous alphabet (no I, O, 0, 1), stored normalized as `NWC842`, displayed `NWC-842`, input accepted case/hyphen-insensitive. | Matches the brief's "6-character code" while staying readable. |
 | **ADR-14** | `UPLOAD` source is **schema-reserved but not implemented** in v1. | Avoids hosting copyrighted audio; only provider-sanctioned playback (previews, Audius streams, YouTube embeds). |
 
@@ -826,7 +826,7 @@ Rendering rules: never `innerHTML` with server data — build nodes with `textCo
 | RBAC | object-level DRF permissions on every room-scoped view; tests per matrix cell |
 | Input | DRF serializers with bounds (q ≤ 200 chars, pct 1–100, cap 1–50, bulk ≤ 50 ids); ORM only, no raw SQL except FULLTEXT with parameters |
 | XSS | `textContent` rendering; Django autoescape in templates; CSP |
-| CSP | `default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; img-src 'self' https://*.mzstatic.com https://*.audius.co data:; media-src 'self' https://*.itunes.apple.com https://*.audius.co blob:; connect-src 'self'` (audio/artwork hosts finalized in Day-1 spike) |
+| CSP | `default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com; img-src 'self' https://*.mzstatic.com https://*.audius.co data:; media-src 'self' https://*.itunes.apple.com https://*.audius.co blob:; connect-src 'self'` (hosts remain provisional: live iTunes access timed out and Audius artwork samples used hosts outside `*.audius.co`; resolve the allow-list or proxy before rendering provider URLs) |
 | Headers | HSTS, `X-Content-Type-Options`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` (pages), `Permissions-Policy` |
 | Abuse | DRF scoped throttles (DatabaseCache): suggest 120/min, search 20/min, vote 60/min, skip 20/min, state 120/min, join 10/min, create room 5/h |
 | Room codes | ~6.2 M space + join throttle; private rooms not listed |
@@ -1001,14 +1001,14 @@ Each day ends with green CI and a short demo against the exit criteria.
 | R2 | iTunes Search rate limit (~20 req/min/IP) | Slow/empty cold searches | Shared bucket, cache-first, local FULLTEXT + Audius still answer, `seed_catalog` off-peak |
 | R3 | Audius API changes / requires API key / host down | Full streams unavailable | Host rotation, configurable key, fallback to iTunes previews; adapters isolated |
 | R4 | iTunes previews are only 30 s | Short tracks in room | Source priority prefers Audius full streams; YouTube option; UI labels "Preview" source honestly |
-| R5 | YouTube quota (100 searches/day) & ToS (visible player) | Few full-length hits | Lazy resolve only for #1/now playing, cache result & misses, visible ≥ 200×200 player, flag off by default |
+| R5 | YouTube has a separate default 100 `search.list` calls/day; embed terms require verification | Few full-length hits | Lazy resolve only for #1/now playing, cache result & misses, visible ≥ 200×200 player, flag off by default |
 | R6 | LLM free-tier RPM/RPD exhaustion | Lower scene quality | Bucket + daily cap + 24 h cache + Layer-2 scene expansion map |
 | R7 | Browser autoplay policies | Silent join | Explicit "Tap to join audio" unlock; state visible even before unlock |
 | R8 | Mobile background tab throttling → drift | Out-of-sync on return | `visibilitychange` hard resync; seek threshold |
 | R9 | Deadlocks between vote/skip/enqueue/advance | 500s under load | ADR-08 lock order, short transactions, retry-once decorator on MySQL 1213 deadlock errors |
 | R10 | Polling load as rooms grow | DB pressure | Version short-circuit, heartbeat write throttling, adaptive intervals; SSE upgrade path documented |
 | R11 | Sparse feature data (no BPM) | Weak Auto-DJ | Heuristic priors + provider moods + optional batched LLM enrichment; continuity term in target |
-| R12 | Licensing/legal | Takedown risk | No re-hosting/downloading; only provider-sanctioned URLs/embeds; `UPLOAD` deferred |
+| R12 | Provider licensing restrictions (including Apple’s promotional-content and preview-use terms) | Takedown risk | No re-hosting/downloading; verify source-specific terms and required attribution/badges before enabling; `UPLOAD` deferred |
 | R13 | 10-day scope pressure | Missed deadline | Must/Should split below; YouTube adapter, LLM recap polish, Playwright E2E are **Should** |
 
 **Must**: F1 (L1, L2, L4; L3 with fallback), F2, F3 (HTML5 path), F4, F5, F6 (deterministic), F7.

@@ -1,0 +1,8 @@
+Django~=5.2
+djangorestframework~=3.16
+drf-spectacular~=0.28
+mysqlclient~=2.2
+django-environ~=0.12
+requests~=2.32
+pydantic~=2.9
+numpy~=2.1
