@@ -8,10 +8,18 @@ from rest_framework.response import Response
 from apps.catalog.search.cache import ordered_tracks
 from apps.catalog.serializers import TrackSerializer
 from apps.queue_eng.models import QueueItem, RoomSharedCrate
-from apps.queue_eng.serializers import CrateSerializer
-from apps.queue_eng.services import crates
+from apps.queue_eng.serializers import (
+    CrateSerializer,
+    EnqueueResponseSerializer,
+    EnqueueSerializer,
+    VoteResponseSerializer,
+    VoteSerializer,
+)
+from apps.queue_eng.services import crates, moderation, voting
+from apps.queue_eng.services.enqueue import enqueue
 from apps.rooms.mixins import RoomContextMixin
 from apps.rooms.permissions import IsRoomHostOrCoDJ, IsRoomMember
+from apps.rooms.services.snapshot import track_dict
 
 MAX_CRATES = 20
 ACTIVE_STATUSES = (QueueItem.Status.QUEUED, QueueItem.Status.PLAYING)
@@ -74,3 +82,83 @@ class CrateDetailView(RoomContextMixin, GenericAPIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class EnqueueView(RoomContextMixin, GenericAPIView):
+    permission_classes = [IsAuthenticated, IsRoomMember]
+    serializer_class = EnqueueSerializer
+
+    @extend_schema(request=EnqueueSerializer, responses=EnqueueResponseSerializer)
+    def post(self, request, code):
+        body = EnqueueSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        room = self.get_room()
+        if "track_id" in data:
+            ids, bulk = [data["track_id"]], False
+        else:
+            if "crate_id" in data:
+                crate = get_object_or_404(RoomSharedCrate, pk=data["crate_id"], room=room)
+                sc_id = crate.search_cache_id
+            else:
+                sc_id = data["search_cache_id"]
+            ids = [t.pk for t in ordered_tracks(sc_id)]
+            if "track_ids" in data:
+                wanted = set(data["track_ids"])
+                ids = [i for i in ids if i in wanted]
+            ids, bulk = ids[:50], True
+        result = enqueue(room, request.user, ids, bulk=bulk)
+        payload = {
+            "accepted": [
+                {"queue_item_id": item.pk, "track": track_dict(item.track)}
+                for item in result.accepted
+            ],
+            "rejected": [{"track_id": tid, "reason": reason} for tid, reason in result.rejected],
+        }
+        return Response(payload, status=status.HTTP_200_OK if bulk else status.HTTP_201_CREATED)
+
+
+class QueueItemView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = VoteSerializer
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, pk):
+        get_object_or_404(QueueItem, pk=pk)
+        moderation.remove(pk, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class VoteView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = VoteSerializer
+    throttle_scope = "vote"
+
+    @extend_schema(request=VoteSerializer, responses=VoteResponseSerializer)
+    def post(self, request, pk):
+        body = VoteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        get_object_or_404(QueueItem, pk=pk)
+        score, mine = voting.vote(pk, request.user, body.validated_data["value"])
+        return Response({"vote_score": score, "my_vote": mine})
+
+
+class PinView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = VoteResponseSerializer
+
+    @extend_schema(
+        request=None,
+        responses=inline_serializer("PinResponse", {"is_pinned": serializers.BooleanField()}),
+    )
+    def post(self, request, pk):
+        get_object_or_404(QueueItem, pk=pk)
+        return Response({"is_pinned": moderation.set_pinned(pk, request.user, True).is_pinned})
+
+    @extend_schema(
+        request=None,
+        responses=inline_serializer("UnpinResponse", {"is_pinned": serializers.BooleanField()}),
+    )
+    def delete(self, request, pk):
+        get_object_or_404(QueueItem, pk=pk)
+        return Response({"is_pinned": moderation.set_pinned(pk, request.user, False).is_pinned})

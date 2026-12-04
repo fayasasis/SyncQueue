@@ -30,3 +30,41 @@ class CrateSerializer(serializers.ModelSerializer):
 
     def get_last_shared_at_ms(self, crate: RoomSharedCrate) -> int | None:
         return to_ms(crate.last_shared_at)
+
+
+class EnqueueSerializer(serializers.Serializer):
+    track_id = serializers.IntegerField(required=False, min_value=1)
+    search_cache_id = serializers.IntegerField(required=False, min_value=1)
+    crate_id = serializers.IntegerField(required=False, min_value=1)
+    track_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, max_length=50
+    )
+
+    def validate(self, attrs):
+        sources = [k for k in ("track_id", "search_cache_id", "crate_id") if k in attrs]
+        if len(sources) != 1:
+            raise serializers.ValidationError(
+                "Provide exactly one of track_id, search_cache_id or crate_id."
+            )
+        if "track_id" in attrs and "track_ids" in attrs:
+            raise serializers.ValidationError({"track_ids": ["Not allowed with track_id."]})
+        return attrs
+
+
+class RejectedSerializer(serializers.Serializer):
+    track_id = serializers.IntegerField()
+    reason = serializers.CharField()
+
+
+class EnqueueResponseSerializer(serializers.Serializer):
+    accepted = serializers.ListField(child=serializers.DictField())
+    rejected = RejectedSerializer(many=True)
+
+
+class VoteSerializer(serializers.Serializer):
+    value = serializers.ChoiceField(choices=[-1, 0, 1])
+
+
+class VoteResponseSerializer(serializers.Serializer):
+    vote_score = serializers.IntegerField()
+    my_vote = serializers.IntegerField()
