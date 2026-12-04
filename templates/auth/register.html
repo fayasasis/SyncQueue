@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Sign up · SyncQueue{% endblock %}
+{% block content %}
+<section class="auth card">
+  <h1>Create your account</h1>
+  <form id="auth-form" data-mode="register" novalidate>
+    <div class="field"><label for="f-username">Username</label>
+      <input id="f-username" name="username" autocomplete="username" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]{3,30}">
+      <small class="hint muted">3–30 letters, numbers, dots or underscores.</small>
+      <small class="field-error" data-for="username"></small></div>
+    <div class="field"><label for="f-display_name">Display name <span class="muted">(optional)</span></label>
+      <input id="f-display_name" name="display_name" maxlength="40" autocomplete="nickname">
+      <small class="field-error" data-for="display_name"></small></div>
+    <div class="field"><label for="f-email">Email</label>
+      <input id="f-email" name="email" type="email" autocomplete="email" required maxlength="254">
+      <small class="field-error" data-for="email"></small></div>
+    <div class="field"><label for="f-password">Password</label>
+      <input id="f-password" name="password" type="password" autocomplete="new-password" required minlength="8">
+      <small class="field-error" data-for="password"></small></div>
+    <p class="form-error" data-for="non_field_errors" role="alert"></p>
+    <button class="btn btn-primary btn-block" type="submit">Create account</button>
+  </form>
+  <p class="muted">Already have an account? <a href="/login{% if page_data.next %}?next={{ page_data.next|urlencode }}{% endif %}">Log in</a></p>
+</section>
+{% endblock %}
+{% block entry %}<script type="module" src="{% static 'js/pages/auth.js' %}"></script>{% endblock %}

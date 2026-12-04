@@ -1,0 +1,168 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}{{ page_data.display_code }} · SyncQueue{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'css/room.css' %}">{% endblock %}
+{% block content %}
+<div class="banner" id="conn-banner" hidden role="status">Reconnecting…</div>
+
+<section class="join-card card" id="join-card" hidden aria-labelledby="join-title">
+  <h1 id="join-title">Join <span data-bind="display_code">{{ page_data.display_code }}</span></h1>
+  <p class="lead" id="join-meta">Loading room…</p>
+  <button class="btn btn-primary btn-lg" id="join-btn" type="button">Join room</button>
+  <a class="btn btn-ghost" href="/lobby">Back to lobby</a>
+</section>
+
+<div class="studio" id="studio" hidden>
+  <header class="studio-head">
+    <div>
+      <h1 class="room-title" id="room-name">Room</h1>
+      <p class="muted"><span class="chip code-chip" id="room-code">{{ page_data.display_code }}</span>
+        <span id="room-listeners">0 listening</span></p>
+    </div>
+    <div class="row studio-actions">
+      <button class="btn btn-ghost" id="share-btn" type="button">🔗 Invite</button>
+      <button class="btn btn-ghost" id="settings-btn" type="button" hidden>⚙ Settings</button>
+      <a class="btn btn-ghost" id="recap-link" href="/r/{{ page_data.code }}/recap">📈 Recap</a>
+      <button class="btn btn-ghost" id="leave-btn" type="button">Leave</button>
+    </div>
+  </header>
+
+  <nav class="mobile-tabs" aria-label="Room sections">
+    <button type="button" data-panel="panel-queue" aria-pressed="true">Queue</button>
+    <button type="button" data-panel="panel-left" aria-pressed="false">Search</button>
+    <button type="button" data-panel="panel-left" data-left-tab="crates" aria-pressed="false">Crates</button>
+    <button type="button" data-panel="panel-people" aria-pressed="false">People</button>
+  </nav>
+
+  <div class="studio-grid">
+    <aside class="panel panel-left" id="panel-left" aria-label="Discover">
+      <div class="tabs" role="tablist" aria-label="Discover">
+        <button role="tab" id="ltab-search" aria-controls="lpanel-search" aria-selected="true" data-tab="search">Search</button>
+        <button role="tab" id="ltab-crates" aria-controls="lpanel-crates" aria-selected="false" data-tab="crates">Crates <span class="count" id="crate-count"></span></button>
+        <button role="tab" id="ltab-activity" aria-controls="lpanel-activity" aria-selected="false" data-tab="activity">Activity</button>
+      </div>
+      <div role="tabpanel" id="lpanel-search" aria-labelledby="ltab-search">
+        <form id="search-form" class="search" role="search" autocomplete="off">
+          <label for="search-input" class="sr-only">Search songs, artists or a vibe</label>
+          <div class="combobox">
+            <input id="search-input" type="search" maxlength="200" placeholder="Try “3 AM highway drive”"
+                   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest-list">
+            <ul id="suggest-list" role="listbox" class="listbox" hidden aria-label="Suggestions"></ul>
+          </div>
+        </form>
+        <section class="drawer" id="drawer" aria-live="polite" aria-busy="false"></section>
+      </div>
+      <div role="tabpanel" id="lpanel-crates" aria-labelledby="ltab-crates" hidden>
+        <ul class="crate-list" id="crate-list"></ul>
+      </div>
+      <div role="tabpanel" id="lpanel-activity" aria-labelledby="ltab-activity" hidden>
+        <ol class="activity" id="activity" reversed></ol>
+      </div>
+    </aside>
+
+    <section class="panel now-playing" id="now-playing" aria-label="Now playing">
+      <div class="np-art" id="np-art">
+        <div class="np-cover" id="np-cover" aria-hidden="true"></div>
+        <div class="yt-host" id="yt-host" hidden></div>
+        <canvas class="visualizer" id="visualizer" aria-hidden="true"></canvas>
+      </div>
+      <div class="np-meta">
+        <div class="np-chips" id="np-chips"></div>
+        <h2 class="np-title" id="np-title">Nothing playing</h2>
+        <p class="np-artist muted" id="np-artist">Search for a track or a vibe to get started.</p>
+        <p class="np-by muted" id="np-by"></p>
+      </div>
+      <div class="progress" id="progress" aria-label="Playback position">
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-times"><span id="t-pos">0:00</span><span id="t-dur">0:00</span></div>
+      </div>
+      <div class="np-controls">
+        <div class="host-controls" id="host-controls" hidden>
+          <button class="btn btn-icon" id="hc-play" type="button" aria-label="Play">▶</button>
+          <button class="btn btn-icon" id="hc-skip" type="button" aria-label="Force skip">⏭</button>
+          <button class="btn btn-danger" id="hc-end" type="button">End room</button>
+        </div>
+        <label class="volume"><span aria-hidden="true">🔊</span><span class="sr-only">Volume</span>
+          <input id="volume" type="range" min="0" max="100" value="80"></label>
+      </div>
+      <div class="skipbar" id="skipbar">
+        <div class="skipbar-row">
+          <span id="skip-text">Skip votes: 0 / 1 needed</span>
+          <button class="btn btn-ghost" id="skip-btn" type="button" aria-pressed="false">Vote skip</button>
+        </div>
+        <div class="progress-track"><div class="progress-fill skip-fill" id="skip-fill"></div></div>
+      </div>
+    </section>
+
+    <aside class="panel panel-right">
+      <section id="panel-queue" aria-labelledby="queue-title">
+        <h2 id="queue-title" class="panel-title">Up next <span class="muted" id="queue-meta"></span></h2>
+        <ol class="queue" id="queue"></ol>
+        <p class="empty muted" id="queue-empty" hidden></p>
+      </section>
+      <section id="panel-people" aria-labelledby="people-title">
+        <h2 id="people-title" class="panel-title">Listeners <span class="muted" id="people-count"></span></h2>
+        <ul class="members" id="members"></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="unlock" id="unlock" hidden>
+  <button class="btn btn-primary btn-lg" id="unlock-btn" type="button">🎧 Tap to join audio</button>
+  <p class="muted">Browsers need one tap before playing sound.</p>
+</div>
+<pre class="debug" id="debug" hidden></pre>
+
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <form method="dialog" id="settings-form" class="dialog-body" novalidate>
+    <h2 id="settings-title">Room settings</h2>
+    <div class="field"><label for="s-name">Room name</label><input id="s-name" name="name" maxlength="80" required></div>
+    <label class="switch"><input type="checkbox" name="is_public"> <span>Listed in the public lobby</span></label>
+    <div class="field"><label for="s-pct">Skip quorum: <output id="s-pct-out">60</output>%</label>
+      <input id="s-pct" name="skip_threshold_pct" type="range" min="1" max="100"></div>
+    <div class="field"><label for="s-cap">Tracks per listener</label><input id="s-cap" name="max_tracks_per_user" type="number" min="1" max="50"></div>
+    <label class="switch"><input type="checkbox" name="auto_dj_enabled"> <span>Auto-DJ</span></label>
+    <p class="form-error" data-for="non_field_errors" role="alert"></p>
+    <div class="dialog-actions"><button class="btn btn-ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn btn-primary" value="default">Save</button></div>
+  </form>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog" class="dialog-body">
+    <h2 id="confirm-title">Are you sure?</h2><p id="confirm-text" class="muted"></p>
+    <div class="dialog-actions"><button class="btn btn-ghost" value="cancel">Cancel</button>
+      <button class="btn btn-danger" value="ok" id="confirm-ok">Confirm</button></div>
+  </form>
+</dialog>
+
+<template id="queue-row-tpl">
+  <li class="queue-row">
+    <span class="q-rank"></span>
+    <div class="q-cover" aria-hidden="true"></div>
+    <div class="q-main"><span class="q-title"></span><span class="q-sub muted"></span><span class="q-chips"></span></div>
+    <div class="vote" role="group">
+      <button type="button" class="vote-up" aria-label="Upvote">▲</button>
+      <span class="vote-score" aria-live="off"></span>
+      <button type="button" class="vote-down" aria-label="Downvote">▼</button>
+    </div>
+    <div class="q-actions">
+      <button type="button" class="btn btn-icon q-pin" aria-label="Pin">📌</button>
+      <button type="button" class="btn btn-icon q-remove" aria-label="Remove">✕</button>
+    </div>
+  </li>
+</template>
+<template id="track-row-tpl">
+  <li class="track-row">
+    <div class="t-cover" aria-hidden="true"></div>
+    <div class="t-main"><span class="t-title"></span><span class="t-sub muted"></span></div>
+    <span class="t-dur muted"></span>
+    <button type="button" class="btn btn-icon t-preview" aria-label="Preview">▶</button>
+    <button type="button" class="btn btn-icon t-add" aria-label="Add to queue">＋</button>
+  </li>
+</template>
+<template id="member-tpl">
+  <li class="member"><span class="avatar-dot"></span><span class="m-name"></span><span class="chip m-role"></span>
+    <button type="button" class="btn btn-icon m-menu" aria-label="Member options" hidden>⋯</button></li>
+</template>
+{% endblock %}
+{% block entry %}<script type="module" src="{% static 'js/pages/room.js' %}"></script>{% endblock %}

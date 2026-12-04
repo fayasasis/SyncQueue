@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Lobby · SyncQueue{% endblock %}
+{% block content %}
+<section class="lobby">
+  <div class="lobby-head">
+    <div><h1>Lobby</h1><p class="muted">Jump into a live room or start your own.</p></div>
+    <div class="row">
+      <form id="lobby-join" class="row" autocomplete="off">
+        <label class="sr-only" for="lobby-code">Room code</label>
+        <input id="lobby-code" maxlength="8" placeholder="Join by code" autocapitalize="characters" spellcheck="false">
+        <button class="btn btn-ghost" type="submit">Join</button>
+      </form>
+      <button class="btn btn-primary" type="button" id="open-create">＋ Create room</button>
+    </div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Rooms">
+    <button role="tab" id="tab-public" aria-controls="rooms" aria-selected="true" data-scope="public">Public rooms</button>
+    <button role="tab" id="tab-mine" aria-controls="rooms" aria-selected="false" data-scope="mine">My rooms</button>
+  </div>
+  <div id="rooms" role="tabpanel" aria-labelledby="tab-public" class="room-grid" aria-busy="true"></div>
+</section>
+<dialog id="create-dialog" aria-labelledby="create-title">
+  <form method="dialog" id="create-form" class="dialog-body" novalidate>
+    <h2 id="create-title">Create a room</h2>
+    <div class="field"><label for="c-name">Room name</label>
+      <input id="c-name" name="name" required maxlength="80" placeholder="Hostel 4B night drive">
+      <small class="field-error" data-for="name"></small></div>
+    <label class="switch"><input type="checkbox" name="is_public" checked> <span>Listed in the public lobby</span></label>
+    <div class="field"><label for="c-pct">Skip quorum: <output id="c-pct-out">60</output>%</label>
+      <input id="c-pct" name="skip_threshold_pct" type="range" min="1" max="100" value="60"></div>
+    <div class="field"><label for="c-cap">Tracks per listener</label>
+      <input id="c-cap" name="max_tracks_per_user" type="number" min="1" max="50" value="5"></div>
+    <label class="switch"><input type="checkbox" name="auto_dj_enabled" checked> <span>Auto-DJ keeps the music going</span></label>
+    <p class="form-error" data-for="non_field_errors" role="alert"></p>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn btn-primary" id="create-submit" value="default">Create room</button>
+    </div>
+  </form>
+</dialog>
+<template id="room-card-tpl">
+  <a class="room-card card">
+    <div class="room-card-head"><span class="room-name"></span><span class="chip code-chip"></span></div>
+    <p class="muted room-meta"></p>
+    <div class="room-card-foot"><span class="chip state-chip"></span><span class="listeners"></span></div>
+  </a>
+</template>
+{% endblock %}
+{% block entry %}<script type="module" src="{% static 'js/pages/lobby.js' %}"></script>{% endblock %}

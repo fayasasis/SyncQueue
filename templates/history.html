@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}History · SyncQueue{% endblock %}
+{% block content %}
+<section class="history">
+  <h1>Your sessions</h1>
+  <ul class="history-list" id="history" aria-busy="true"></ul>
+  <button class="btn btn-ghost" id="more" type="button" hidden>Load more</button>
+</section>
+{% endblock %}
+{% block entry %}<script type="module" src="{% static 'js/pages/history.js' %}"></script>{% endblock %}

@@ -1,0 +1,40 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}SyncQueue{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237C5CFF'/%3E%3Cpath d='M10 22V10l12 6z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}">
+  <link rel="stylesheet" href="{% static 'css/components.css' %}">
+  {% block styles %}{% endblock %}
+</head>
+<body class="page-{{ page }}">
+  <a class="skip-link" href="#app">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="{% if page_data.me %}/lobby{% else %}/{% endif %}" aria-label="SyncQueue home">
+      <span class="brand-mark" aria-hidden="true">▶</span> SyncQueue
+    </a>
+    <nav class="topbar-nav" aria-label="Account">
+      {% if page_data.me %}
+        <a href="/lobby" class="btn btn-ghost">Lobby</a>
+        <a href="/me/history" class="btn btn-ghost">History</a>
+        <span class="me-chip"><span class="avatar-dot" data-color="{{ page_data.me.avatar_color }}"></span>{{ page_data.me.display_name }}</span>
+        <button type="button" class="btn btn-ghost" data-action="logout">Log out</button>
+      {% else %}
+        <a href="/login" class="btn btn-ghost">Log in</a>
+        <a href="/register" class="btn btn-primary">Sign up</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main id="app" tabindex="-1">{% block content %}{% endblock %}</main>
+  <div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+  <div class="sr-only" id="announcer" aria-live="polite"></div>
+  {{ page_data|json_script:"page-data" }}
+  <script type="module" src="{% static 'js/core/shell.js' %}"></script>
+  {% block entry %}{% endblock %}
+</body>
+</html>

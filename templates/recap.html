@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Recap · {{ page_data.display_code }} · SyncQueue{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'css/recap.css' %}">{% endblock %}
+{% block content %}
+<section class="recap" id="recap" aria-busy="true">
+  <p class="banner" id="live-banner" hidden>Live recap — updates while the room plays.</p>
+  <header class="recap-hero card">
+    <p class="muted"><span class="chip code-chip">{{ page_data.display_code }}</span> <span id="recap-room"></span></p>
+    <h1 id="recap-title">Session Vibe Recap</h1>
+    <p class="lead" id="recap-summary">Loading…</p>
+    <div class="row"><button class="btn btn-primary" id="share-img" type="button">Share as image</button>
+      <a class="btn btn-ghost" href="/r/{{ page_data.code }}" id="back-room">Back to room</a></div>
+  </header>
+  <div class="stat-grid" id="stat-grid"></div>
+  <section class="card"><h2>Energy arc <span class="chip" id="arc-shape"></span></h2>
+    <figure class="energy-chart" id="energy-chart" aria-label="Energy over the session"></figure></section>
+  <section><h2>Crowd-DJ badges</h2><ul class="badge-grid" id="badges"></ul></section>
+  <section class="card"><h2>The room's taste</h2><div class="chips" id="taste"></div></section>
+</section>
+{% endblock %}
+{% block entry %}<script type="module" src="{% static 'js/pages/recap.js' %}"></script>{% endblock %}

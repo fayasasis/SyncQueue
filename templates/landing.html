@@ -1,0 +1,37 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}SyncQueue — listen together, decide together{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <h1>One room. One queue.<br><span class="accent">Everyone in sync.</span></h1>
+    <p class="lead">SyncQueue turns any group into a live listening room: search by vibe, vote tracks up,
+      skip together, and let the Auto-DJ keep the music going.</p>
+    <form class="join-box card" id="join-form" autocomplete="off">
+      <label for="join-code">Join a room</label>
+      <div class="row">
+        <input id="join-code" name="code" inputmode="text" maxlength="8" placeholder="ABC-234"
+               aria-describedby="join-help" autocapitalize="characters" spellcheck="false" required>
+        <button class="btn btn-primary" type="submit">Join</button>
+      </div>
+      <small id="join-help" class="muted">Enter the 6-character code your host shared.</small>
+    </form>
+    {% if not page_data.me %}
+    <p class="cta-row"><a class="btn btn-primary btn-lg" href="/register">Create a free account</a>
+      <a class="btn btn-ghost btn-lg" href="/login">I have an account</a></p>
+    {% else %}
+    <p class="cta-row"><a class="btn btn-primary btn-lg" href="/lobby">Go to lobby</a></p>
+    {% endif %}
+  </div>
+  <ul class="value-props" aria-label="Why SyncQueue">
+    <li class="card"><span class="vp-icon" aria-hidden="true">🎧</span><h2>No aux lock-in</h2>
+      <p>Everyone hears the same second on their own device — no one hogs the speaker.</p></li>
+    <li class="card"><span class="vp-icon" aria-hidden="true">🗳</span><h2>Fair queue</h2>
+      <p>Votes rank the queue, per-person caps stop hogging, and skips need a quorum.</p></li>
+    <li class="card"><span class="vp-icon" aria-hidden="true">✨</span><h2>Search by vibe</h2>
+      <p>"3 AM highway drive" becomes a playlist. Preview privately, queue it all.</p></li>
+    <li class="card"><span class="vp-icon" aria-hidden="true">🤖</span><h2>Never silent</h2>
+      <p>The Auto-DJ learns the room and picks the next track; a recap tells the story.</p></li>
+  </ul>
+</section>
+{% endblock %}
+{% block entry %}<script type="module" src="{% static 'js/pages/landing.js' %}"></script>{% endblock %}
