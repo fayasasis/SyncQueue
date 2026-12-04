@@ -152,3 +152,17 @@ class PlaybackSerializer(StrictSerializer):
     action = serializers.ChoiceField(choices=["play", "pause", "seek", "skip"])
     position_ms = serializers.IntegerField(required=False, min_value=0)
     queue_item_id = serializers.IntegerField(required=False, min_value=1)
+
+
+class SkipVoteSerializer(StrictSerializer):
+    queue_item_id = serializers.IntegerField(min_value=1)
+
+
+class SkipStatusSerializer(serializers.Serializer):
+    queue_item_id = serializers.IntegerField(allow_null=True)
+    votes = serializers.IntegerField()
+    needed = serializers.IntegerField()
+    pct = serializers.IntegerField()
+    active_listeners = serializers.IntegerField()
+    i_voted = serializers.BooleanField()
+    advanced = serializers.BooleanField()

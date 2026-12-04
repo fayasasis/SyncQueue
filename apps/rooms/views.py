@@ -23,8 +23,10 @@ from apps.rooms.serializers import (
     RoomCreateSerializer,
     RoomSerializer,
     RoomSettingsSerializer,
+    SkipStatusSerializer,
+    SkipVoteSerializer,
 )
-from apps.rooms.services import lifecycle, membership, playback, snapshot
+from apps.rooms.services import lifecycle, membership, playback, skip, snapshot
 from apps.rooms.services.membership import active_cutoff
 
 LOBBY_WINDOW = timedelta(hours=2)
@@ -229,4 +231,26 @@ class PlaybackView(RoomContextMixin, GenericAPIView):
         ).get(pk=room.pk)
         return Response(
             {"version": fresh.state_version, "playback": snapshot.playback_block(fresh)}
+        )
+
+
+class SkipVoteView(RoomContextMixin, GenericAPIView):
+    permission_classes = [IsAuthenticated, IsRoomMember]
+    serializer_class = SkipVoteSerializer
+    throttle_scope = "skip"
+
+    @extend_schema(request=SkipVoteSerializer, responses=SkipStatusSerializer)
+    def post(self, request, code):
+        body = SkipVoteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(
+            skip.cast(self.get_room(), request.user, body.validated_data["queue_item_id"])
+        )
+
+    @extend_schema(request=SkipVoteSerializer, responses=SkipStatusSerializer)
+    def delete(self, request, code):
+        body = SkipVoteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(
+            skip.retract(self.get_room(), request.user, body.validated_data["queue_item_id"])
         )

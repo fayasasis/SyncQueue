@@ -2,10 +2,15 @@
 
 import math
 
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 
-from apps.rooms.models import Room
-from apps.rooms.services.membership import active_cutoff
+from apps.core.db import retry_on_deadlock
+from apps.core.exceptions import StaleTrack
+from apps.queue_eng.models import SkipVote
+from apps.rooms.models import Room, RoomEvent
+from apps.rooms.services.events import bump, emit
+from apps.rooms.services.locking import lock_room
+from apps.rooms.services.membership import active_cutoff, get_membership, touch
 
 
 def needed(active: int, pct: int) -> int:
@@ -52,3 +57,42 @@ def maybe_skip_quorum_lazily(room: Room, status: dict | None = None) -> bool:
 
         return advance(room.pk, room.current_queue_item_id, "VOTE_SKIP")
     return False
+
+
+@retry_on_deadlock
+def _cast(room_id: int, user, queue_item_id: int) -> dict:
+    with transaction.atomic():
+        room = lock_room(room_id)
+        touch(get_membership(room, user))  # the voter counts as an active listener
+        if room.state != Room.State.PLAYING or room.current_queue_item_id != queue_item_id:
+            raise StaleTrack()
+        try:
+            with transaction.atomic():  # savepoint: duplicate votes are idempotent
+                SkipVote.objects.create(queue_item_id=queue_item_id, user=user)
+                emit(room, RoomEvent.Type.SKIP_VOTED, actor=user, queue_item_id=queue_item_id)
+        except IntegrityError:
+            pass
+        status = skip_status(room, user)
+        bump(room)
+        return status
+
+
+def cast(room: Room, user, queue_item_id: int) -> dict:
+    from apps.rooms.services.advance import advance
+
+    status = _cast(room.pk, user, queue_item_id)
+    advanced = quorum_met(status) and advance(room.pk, queue_item_id, "VOTE_SKIP")
+    return {**status, "advanced": bool(advanced)}
+
+
+@retry_on_deadlock
+def retract(room: Room, user, queue_item_id: int) -> dict:
+    with transaction.atomic():
+        locked = lock_room(room.pk)
+        get_membership(locked, user)
+        if locked.state != Room.State.PLAYING or locked.current_queue_item_id != queue_item_id:
+            raise StaleTrack()
+        deleted, _ = SkipVote.objects.filter(queue_item_id=queue_item_id, user=user).delete()
+        if deleted:
+            bump(locked)
+        return {**skip_status(locked, user), "advanced": False}
