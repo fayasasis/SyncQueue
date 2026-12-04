@@ -123,15 +123,17 @@ def recommend(room, rng_seed: int | None = None) -> Pick:
     if not rows:
         return Pick(None, 0.0, 0, target)
 
-    ids = np.array([r[0] for r in rows])
+    ids = np.fromiter((r[0] for r in rows), dtype=np.int64, count=len(rows))
     matrix = np.stack([cached[r[0]] for r in rows])
     scores = matrix @ target
-    artists = [r[1] for r in rows]
-    pops = np.array([r[2] for r in rows], dtype=np.float32)
+    artists = np.array([r[1] for r in rows], dtype=object)
+    pops = np.fromiter((r[2] for r in rows), dtype=np.float32, count=len(rows))
     if current is not None:
-        scores -= 0.30 * np.array([a == current.artist for a in artists], dtype=np.float32)
-    scores -= 0.15 * np.array([a in last_artists for a in artists], dtype=np.float32)
-    scores -= 0.20 * np.array([i in skipped for i in ids], dtype=np.float32)
+        scores -= 0.30 * (artists == current.artist)
+    if last_artists:
+        scores -= 0.15 * np.isin(artists, list(last_artists))
+    if skipped:
+        scores -= 0.20 * np.isin(ids, list(skipped))
     if pops.max() > 0:
         scores += 0.05 * (np.log1p(pops) / np.log1p(pops.max()))
     seed = rng_seed if rng_seed is not None else hash((room.pk, room.state_version)) & 0xFFFFFFFF

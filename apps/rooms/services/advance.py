@@ -98,6 +98,16 @@ def _advance(room_id: int, expected_item_id: int | None, reason: str) -> bool:
             update_fields=["current_queue_item", "state", "track_started_at", "paused_offset_ms"]
         )
         bump(room)
+    log.info(
+        "advance",
+        extra={
+            "room_id": room_id,
+            "reason": reason,
+            "from_item": expected_item_id,
+            "to_item": room.current_queue_item_id,
+            "state": room.state,
+        },
+    )
     return True
 
 
