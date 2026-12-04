@@ -1,0 +1,70 @@
+/* Recap page */
+.recap {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--s-4);
+}
+.recap-hero h1 {
+  font-size: var(--fs-2xl);
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s-3);
+}
+.stat {
+  display: grid;
+  gap: var(--s-1);
+}
+.stat .value {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.energy-chart {
+  margin: 0;
+}
+.energy-chart svg {
+  width: 100%;
+  height: auto;
+}
+.energy-chart .line {
+  fill: none;
+  stroke: url(#arc-gradient);
+  stroke-width: 3;
+}
+.energy-chart .bpm-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.energy-chart .axis {
+  stroke: var(--border);
+}
+.energy-chart text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.energy-chart .marker {
+  fill: var(--accent-2);
+}
+.badge-grid {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--s-3);
+}
+.badge {
+  display: grid;
+  gap: var(--s-1);
+  text-align: center;
+}
+.badge .emoji {
+  font-size: 2.4rem;
+}
+.badge.mine {
+  border-color: var(--accent);
+}
