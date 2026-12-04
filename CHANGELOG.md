@@ -2,6 +2,24 @@
 
 ## [Unreleased] — v1.1
 
+### Room chat and "@dj" vibe requests
+- `GET/POST /api/rooms/{code}/chat/` (history of the latest 50 visible messages; send up to
+  280 characters, throttle scope `chat` 20/min) and `DELETE /api/rooms/{code}/chat/{id}/`
+  (author, Host or Co-DJ). New `ChatMessage` model; delivery via `CHAT` / `CHAT_HIDDEN` events.
+- Messages addressed to the DJ (`@dj …` or `/dj …`) are parsed with the search lexicon into
+  moods, genres, languages and an energy nudge (`apps/ai_dj/vibe.py`). The last 5 requests live
+  on `Room.dj_requests` (no extra query per pick) and for 15 minutes they:
+  - blend into the Auto-DJ target vector (weight 0.6) and nudge tempo/energy;
+  - widen the candidate prefilter and boost matching languages (+0.30), genres (+0.15) and
+    moods (+0.10 each, max 2);
+  - replace the waiting, untouched AI pick immediately (`refresh_pending_pick`) and hydrate
+    matching tracks in the background, then re-pick (`request_refill`).
+  Hiding a request removes its influence.
+- Recap: per-user `messages_sent` and `vibe_requests`; fallback badges *The DJ Whisperer* 🎛
+  and *The Voice* 💬.
+- Client: Chat tab (desktop and mobile), unread badge, "Auto-DJ noted: …" chips, delete on
+  hover. Chat events travel as `bursts` and never enter the activity feed.
+
 ### Live reactions
 - `POST /api/rooms/{code}/reactions/` (`FIRE`, `LOVE`, `DANCE`, `CHILL`, `WOW`) on the playing
   track. Every tap is broadcast as a `REACTION` event; each user's first tap per emoji counts.

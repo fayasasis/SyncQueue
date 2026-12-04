@@ -27,6 +27,7 @@ the room ends, a Session Vibe Recap tells the story and gives every listener a b
 | | Feature | What it does |
 |---|---|---|
 | X1 | Live reactions | Tap 🔥 ❤️ 💃 😌 🤯 on the playing track; everyone sees the emoji float up. Reactions boost the Auto-DJ taste vector and feed the recap's *Crowd favourite* and *The Spark* badge. |
+| X2 | Room chat & "@dj" requests | A Chat tab with unread badge and moderator delete. Messages addressed to the DJ (`@dj more punjabi party`, `@dj slow it down`) steer Auto-DJ for 15 minutes, replace the waiting AI pick and pull matching tracks in the background. Badges *The DJ Whisperer* and *The Voice*. |
 
 ## Architecture
 
