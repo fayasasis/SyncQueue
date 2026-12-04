@@ -21,6 +21,8 @@ PRIMARY = [
 FALLBACK = [
     ("HYPE_MACHINE", "🔥", "The Hype Machine", "upvotes_cast"),
     ("SPARK", "✨", "The Spark", "reactions_sent"),
+    ("DJ_WHISPERER", "🎛", "The DJ Whisperer", "vibe_requests"),
+    ("VOICE", "💬", "The Voice", "messages_sent"),
     ("CURATOR", "📦", "The Curator", "crates_shared"),
     ("LOYAL_LISTENER", "🎧", "The Loyal Listener", "present_ms"),
 ]
@@ -39,6 +41,8 @@ def _reason(code: str, s: dict) -> str:
         "NIGHT_OWL": f"Queued {s['night_adds']} tracks after midnight",
         "HYPE_MACHINE": f"Cast {s['upvotes_cast']} upvotes",
         "SPARK": f"Sent {s.get('reactions_sent', 0)} live reactions",
+        "DJ_WHISPERER": f"Steered the Auto-DJ {s.get('vibe_requests', 0)} times from chat",
+        "VOICE": f"Sent {s.get('messages_sent', 0)} chat messages",
         "CURATOR": f"Shared {s['crates_shared']} crates",
         "LOYAL_LISTENER": f"Stayed for {minutes} minutes",
         "CROWD": "Part of the crowd that kept the vibe going",

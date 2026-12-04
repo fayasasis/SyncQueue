@@ -113,7 +113,9 @@ def target_vector(room) -> np.ndarray:
         if taste is None:
             taste = CHILL_PRIOR
     blended = 0.7 * taste + 0.3 * (current if current is not None else taste)
-    return normalize(blended.astype(np.float32))
+    from apps.ai_dj import vibe  # chat "@dj" requests steer the blend for 15 minutes
+
+    return vibe.apply(normalize(blended.astype(np.float32)), room)
 
 
 def top_blocks(v: np.ndarray) -> tuple[str | None, str | None, str | None]:

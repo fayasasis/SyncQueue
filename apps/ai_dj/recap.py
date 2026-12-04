@@ -7,7 +7,7 @@ import numpy as np
 
 from apps.core.timeutils import ms_between
 from apps.queue_eng.models import QueueItem, QueueVote, Reaction, RoomSharedCrate, SkipVote
-from apps.rooms.models import Room, RoomEvent, RoomMembership
+from apps.rooms.models import ChatMessage, Room, RoomEvent, RoomMembership
 
 NIGHT_END_HOUR = 5
 ARC_SLOPE = 0.1
@@ -167,6 +167,8 @@ def user_stats(room: Room, items: list[QueueItem]) -> dict[int, dict]:
             "upvotes_cast": 0,
             "crates_shared": 0,
             "reactions_sent": 0,
+            "messages_sent": 0,
+            "vibe_requests": 0,
             "present_ms": int(m.total_present_ms),
         }
         for m in members
@@ -211,4 +213,11 @@ def user_stats(room: Room, items: list[QueueItem]) -> dict[int, dict]:
     for user_id in Reaction.objects.filter(queue_item__room=room).values_list("user_id", flat=True):
         if user_id in stats:
             stats[user_id]["reactions_sent"] += 1
+    for user_id, vibe in ChatMessage.objects.filter(room=room, is_hidden=False).values_list(
+        "user_id", "vibe"
+    ):
+        if user_id in stats:
+            stats[user_id]["messages_sent"] += 1
+            if vibe:
+                stats[user_id]["vibe_requests"] += 1
     return stats

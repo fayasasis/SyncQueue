@@ -136,6 +136,7 @@ REST_FRAMEWORK = {
         "vote": "60/min",
         "skip": "20/min",
         "react": "40/min",
+        "chat": "20/min",
         "state": "120/min",
         "join": "10/min",
         "create_room": "5/hour",

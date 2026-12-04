@@ -20,4 +20,6 @@ urlpatterns = [
     path("<str:code>/state/", views.StateView.as_view(), name="state"),
     path("<str:code>/playback/", views.PlaybackView.as_view(), name="playback"),
     path("<str:code>/skip-vote/", views.SkipVoteView.as_view(), name="skip-vote"),
+    path("<str:code>/chat/", views.ChatView.as_view(), name="chat"),
+    path("<str:code>/chat/<int:message_id>/", views.ChatMessageView.as_view(), name="chat-message"),
 ]

@@ -17,6 +17,7 @@ REST_FRAMEWORK = {
         "vote": "10000/min",
         "skip": "10000/min",
         "react": "10000/min",
+        "chat": "10000/min",
         "state": "10000/min",
         "join": "10000/min",
         "create_room": "10000/hour",

@@ -148,6 +148,20 @@ MATRIX = [
         (403, 200, 200, 200),
     ),
     Case(
+        "chat history",
+        "get",
+        lambda c: f"/api/rooms/{code(c)}/chat/",
+        lambda c: None,
+        (403, 200, 200, 200),
+    ),
+    Case(
+        "chat send",
+        "post",
+        lambda c: f"/api/rooms/{code(c)}/chat/",
+        lambda c: {"body": "hello"},
+        (403, 201, 201, 201),
+    ),
+    Case(
         "pin",
         "post",
         lambda c: f"/api/queue-items/{c.other_item.pk}/pin/",

@@ -36,6 +36,9 @@ class Room(models.Model):
     autoplay_on_first_add = models.BooleanField(default=True)
     timezone = models.CharField(max_length=64, default="Asia/Kolkata")
     state_version = models.PositiveBigIntegerField(default=0)
+    # Latest chat "@dj" requests [{id, at_ms, vibe}], newest first; read by Auto-DJ without a
+    # query because the room row is already loaded for every pick.
+    dj_requests = models.JSONField(default=list, blank=True)
     last_activity_at = models.DateTimeField(auto_now_add=True)
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
@@ -100,6 +103,8 @@ class RoomEvent(models.Model):
         PLAYBACK = "PLAYBACK"
         ROOM_ENDED = "ROOM_ENDED"
         REACTION = "REACTION"
+        CHAT = "CHAT"
+        CHAT_HIDDEN = "CHAT_HIDDEN"
 
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="events")
     actor = models.ForeignKey(
@@ -118,3 +123,30 @@ class RoomEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.type}@{self.room_id}"
+
+
+class ChatMessage(models.Model):
+    MAX_LENGTH = 280
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="chat_messages")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_messages"
+    )
+    body = models.CharField(max_length=MAX_LENGTH)
+    # Parsed "@dj ..." request (moods, genres, languages, energy); NULL for plain chat.
+    vibe = models.JSONField(null=True, blank=True)
+    is_hidden = models.BooleanField(default=False)
+    hidden_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["room", "id"], name="idx_chat_room_id")]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}@{self.room_id}: {self.body[:30]}"

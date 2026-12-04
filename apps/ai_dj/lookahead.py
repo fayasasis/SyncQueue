@@ -77,6 +77,51 @@ def autodj_hook(room_id: int, *, throttle: bool = False) -> QueueItem | None:
     return item
 
 
+def refresh_pending_pick(room_id: int) -> QueueItem | None:
+    """Drop the waiting, untouched AI pick and choose again (after an "@dj" vibe request).
+
+    Picks that someone voted on or pinned are the crowd's now and stay put.
+    """
+    with transaction.atomic():
+        locked = lock_room(room_id)
+        stale = list(
+            QueueItem.objects.select_for_update().filter(
+                room=locked,
+                status=QueueItem.Status.QUEUED,
+                is_ai_pick=True,
+                vote_score=0,
+                is_pinned=False,
+            )
+        )
+        if not stale:
+            return None
+        QueueItem.objects.filter(pk__in=[i.pk for i in stale]).update(
+            status=QueueItem.Status.REMOVED, end_reason=QueueItem.EndReason.REMOVED
+        )
+        bump(locked)
+    return autodj_hook(room_id)
+
+
+def request_refill(room_id: int, vibe: dict) -> bool:
+    """Fetch tracks for an "@dj" request in the background, then re-pick with them."""
+    terms = [*vibe.get("languages", []), *vibe.get("moods", []), *vibe.get("genres", [])]
+    if not terms or not try_acquire(ROOM_REFILL(room_id)):
+        return False
+    queries = [" ".join(terms[:3]), *terms[:2]]
+    spawn(_refill_then_repick, room_id, list(dict.fromkeys(queries)))
+    return True
+
+
+def _refill_then_repick(room_id: int, queries: list[str]) -> None:
+    _refill(room_id, queries)
+    try:
+        refresh_pending_pick(room_id)
+    except Exception:
+        log.exception("autodj_repick_failed", extra={"room_id": room_id})
+    finally:
+        connection.close()
+
+
 def refill_queries(target) -> list[str]:
     lang, mood, genre = vectors.top_blocks(target)
     queries = [

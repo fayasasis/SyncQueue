@@ -10,12 +10,14 @@ import numpy as np
 from django.conf import settings
 from django.db.models import Q
 
-from apps.ai_dj import vectors
+from apps.ai_dj import vectors, vibe
 from apps.catalog.models import Track
 from apps.queue_eng.models import QueueItem
 
 MAX_CANDIDATES = 2000
 MIN_POOL = 30
+# Explicit chat requests ("@dj more punjabi party") act as soft filters on top of similarity.
+REQUEST_BOOST = {"languages": 0.30, "genres": 0.15, "moods": 0.10}
 
 
 class VectorCache:
@@ -109,14 +111,24 @@ def recommend(room, rng_seed: int | None = None) -> Pick:
         prefilter |= Q(language__in=top_langs or [lang])
     if mood:
         prefilter |= Q(mood_tags__contains=mood)
+    asked = vibe.active(room)
+    if asked["languages"]:
+        prefilter |= Q(language__in=asked["languages"])
+    if asked["genres"]:
+        prefilter |= Q(genre__in=asked["genres"])
+    for m in asked["moods"]:
+        prefilter |= Q(mood_tags__contains=m)
+    fields = ("pk", "artist", "popularity")
+    if any(asked.values()):  # facet columns only when a request needs them (hot path stays lean)
+        fields += ("language", "genre", "mood_tags")
 
     base = Track.objects.filter(playable_q()).exclude(pk__in=excluded)
-    rows = list(base.filter(prefilter).values_list("pk", "artist", "popularity")[:MAX_CANDIDATES])
+    rows = list(base.filter(prefilter).values_list(*fields)[:MAX_CANDIDATES])
     if len(rows) < MIN_POOL:
         rows += list(
             base.exclude(pk__in=[r[0] for r in rows])
             .order_by("-popularity")
-            .values_list("pk", "artist", "popularity")[: MAX_CANDIDATES - len(rows)]
+            .values_list(*fields)[: MAX_CANDIDATES - len(rows)]
         )
     cached = VECTORS.get_many([r[0] for r in rows])
     rows = [r for r in rows if r[0] in cached]
@@ -134,6 +146,15 @@ def recommend(room, rng_seed: int | None = None) -> Pick:
         scores -= 0.15 * np.isin(artists, list(last_artists))
     if skipped:
         scores -= 0.20 * np.isin(ids, list(skipped))
+    if asked["languages"]:
+        langs = np.array([r[3] for r in rows], dtype=object)
+        scores += REQUEST_BOOST["languages"] * np.isin(langs, asked["languages"])
+    if asked["genres"]:
+        genres = np.array([r[4] for r in rows], dtype=object)
+        scores += REQUEST_BOOST["genres"] * np.isin(genres, asked["genres"])
+    if asked["moods"]:
+        hits = [sum(m in (r[5] or "") for m in asked["moods"]) for r in rows]
+        scores += REQUEST_BOOST["moods"] * np.minimum(np.asarray(hits, dtype=np.float32), 2)
     if pops.max() > 0:
         scores += 0.05 * (np.log1p(pops) / np.log1p(pops.max()))
     seed = rng_seed if rng_seed is not None else hash((room.pk, room.state_version)) & 0xFFFFFFFF

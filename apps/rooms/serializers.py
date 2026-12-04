@@ -166,3 +166,22 @@ class SkipStatusSerializer(serializers.Serializer):
     active_listeners = serializers.IntegerField()
     i_voted = serializers.BooleanField()
     advanced = serializers.BooleanField()
+
+
+class ChatSendSerializer(serializers.Serializer):
+    body = serializers.CharField(max_length=2000, trim_whitespace=True, allow_blank=True)
+
+
+class ChatMessageSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    user_id = serializers.IntegerField()
+    display_name = serializers.CharField()
+    avatar_color = serializers.CharField()
+    body = serializers.CharField()
+    vibe = serializers.JSONField(allow_null=True)
+    vibe_text = serializers.CharField(allow_blank=True)
+    at_ms = serializers.IntegerField()
+
+
+class ChatHistorySerializer(serializers.Serializer):
+    results = ChatMessageSerializer(many=True)

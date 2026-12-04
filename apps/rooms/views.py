@@ -18,6 +18,9 @@ from apps.rooms.mixins import RoomContextMixin
 from apps.rooms.models import Room, RoomEvent, RoomMembership
 from apps.rooms.permissions import IsRoomHost, IsRoomMember
 from apps.rooms.serializers import (
+    ChatHistorySerializer,
+    ChatMessageSerializer,
+    ChatSendSerializer,
     EventSerializer,
     MemberSerializer,
     PlaybackSerializer,
@@ -28,7 +31,7 @@ from apps.rooms.serializers import (
     SkipStatusSerializer,
     SkipVoteSerializer,
 )
-from apps.rooms.services import lifecycle, membership, playback, skip, snapshot
+from apps.rooms.services import chat, lifecycle, membership, playback, skip, snapshot
 from apps.rooms.services.membership import active_cutoff
 
 LOBBY_WINDOW = timedelta(hours=2)
@@ -263,3 +266,45 @@ class SkipVoteView(RoomContextMixin, GenericAPIView):
         return Response(
             skip.retract(self.get_room(), request.user, body.validated_data["queue_item_id"])
         )
+
+
+class ChatView(RoomContextMixin, GenericAPIView):
+    permission_classes = [IsAuthenticated, IsRoomMember]
+    serializer_class = ChatSendSerializer
+
+    def get_throttles(self):
+        self.throttle_scope = "chat" if self.request.method == "POST" else None
+        return [ScopedRateThrottle()] if self.throttle_scope else []
+
+    @extend_schema(
+        parameters=[OpenApiParameter("before_id", int)],
+        responses=ChatHistorySerializer,
+        description="The latest 50 visible messages, oldest first. New ones arrive as CHAT events.",
+    )
+    def get(self, request, code):
+        before = _int_param(request, "before_id")
+        return Response({"results": chat.history(self.get_room(), before)})
+
+    @extend_schema(
+        request=ChatSendSerializer,
+        responses={201: ChatMessageSerializer},
+        description=(
+            "Send a message (max 280 characters). Messages addressed to the DJ "
+            '("@dj more punjabi party", "@dj slow it down") steer Auto-DJ for 15 minutes.'
+        ),
+    )
+    def post(self, request, code):
+        body = ChatSendSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        message = chat.send(self.get_room(), request.user, body.validated_data["body"])
+        return Response(chat.message_dict(message), status=status.HTTP_201_CREATED)
+
+
+class ChatMessageView(RoomContextMixin, GenericAPIView):
+    permission_classes = [IsAuthenticated, IsRoomMember]
+    serializer_class = EmptySerializer
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, code, message_id):
+        chat.hide(self.get_room(), request.user, message_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)

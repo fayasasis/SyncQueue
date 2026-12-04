@@ -33,6 +33,8 @@ EXPECTED = {
     "/api/catalog/tracks/{id}/": {"get"},
     "/api/rooms/{code}/recap/": {"get"},
     "/api/rooms/{code}/reactions/": {"post"},
+    "/api/rooms/{code}/chat/": {"get", "post"},
+    "/api/rooms/{code}/chat/{message_id}/": {"delete"},
 }
 
 
