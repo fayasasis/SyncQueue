@@ -75,3 +75,41 @@ class PlaylistSerializer(serializers.ModelSerializer):
         model = SearchCache
         fields = ("search_cache_id", "display_title", "intent", "layer", "facets")
         read_only_fields = fields
+
+
+class SearchRequestSerializer(serializers.Serializer):
+    q = serializers.CharField(min_length=1, max_length=200, trim_whitespace=True)
+    room_code = serializers.CharField(max_length=16, required=False, allow_blank=True)
+
+
+class SearchResponseSerializer(serializers.Serializer):
+    search_cache_id = serializers.IntegerField(allow_null=True)
+    display_title = serializers.CharField()
+    intent = serializers.CharField()
+    layer = serializers.CharField()
+    cached = serializers.BooleanField()
+    limit = serializers.IntegerField()
+    facets = serializers.JSONField()
+    fixes = serializers.ListField(child=serializers.ListField(child=serializers.CharField()))
+    tracks = TrackSerializer(many=True)
+    crate_id = serializers.IntegerField(allow_null=True)
+    timing_ms = serializers.DictField(child=serializers.FloatField())
+    warnings = serializers.ListField(child=serializers.CharField())
+
+
+def search_payload(result) -> dict:
+    sc = result.search_cache
+    return {
+        "search_cache_id": sc.pk if sc else None,
+        "display_title": sc.display_title if sc else "No results",
+        "intent": result.intent,
+        "layer": result.layer,
+        "cached": result.cached,
+        "limit": result.parsed.limit,
+        "facets": result.parsed.as_json(),
+        "fixes": [list(f) for f in result.parsed.fixes],
+        "tracks": TrackSerializer(result.tracks, many=True).data,
+        "crate_id": result.crate_id,
+        "timing_ms": result.timing_ms,
+        "warnings": result.warnings,
+    }
