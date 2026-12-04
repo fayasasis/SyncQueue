@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.db.models import Count, OuterRef, Q, Subquery
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.generics import GenericAPIView, ListAPIView
@@ -10,6 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts.serializers import EmptySerializer
 from apps.core.exceptions import RoomEnded
+from apps.core.openapi_examples import SKIP_EXAMPLES, STATE_EXAMPLES
 from apps.core.pagination import CursorById
 from apps.core.timeutils import now
 from apps.rooms.mixins import RoomContextMixin
@@ -198,8 +200,13 @@ class StateView(GenericAPIView):
     throttle_scope = "state"
 
     @extend_schema(
+        description=(
+            "Single polling endpoint: heartbeat + lazy advance + versioned delta. Send the "
+            "`version` and `last_event_id` from the previous response as `v` and `e`."
+        ),
         parameters=[OpenApiParameter("v", int), OpenApiParameter("e", int)],
-        responses={200: dict},
+        responses={200: OpenApiTypes.OBJECT},
+        examples=STATE_EXAMPLES,
     )
     def get(self, request, code):
         data = snapshot.state(
@@ -214,7 +221,7 @@ class PlaybackView(RoomContextMixin, GenericAPIView):
     permission_classes = [IsAuthenticated, IsRoomHost]
     serializer_class = PlaybackSerializer
 
-    @extend_schema(request=PlaybackSerializer, responses={200: dict})
+    @extend_schema(request=PlaybackSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, code):
         body = PlaybackSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -239,7 +246,9 @@ class SkipVoteView(RoomContextMixin, GenericAPIView):
     serializer_class = SkipVoteSerializer
     throttle_scope = "skip"
 
-    @extend_schema(request=SkipVoteSerializer, responses=SkipStatusSerializer)
+    @extend_schema(
+        request=SkipVoteSerializer, responses=SkipStatusSerializer, examples=SKIP_EXAMPLES
+    )
     def post(self, request, code):
         body = SkipVoteSerializer(data=request.data)
         body.is_valid(raise_exception=True)

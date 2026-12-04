@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from apps.ai_dj.serializers import RecapSerializer
 from apps.ai_dj.service import get_or_generate
 from apps.core.exceptions import NotAMember
+from apps.core.openapi_examples import RECAP_EXAMPLES
 from apps.rooms.mixins import RoomContextMixin
 from apps.rooms.models import RoomMembership
 
@@ -14,7 +15,7 @@ class RecapView(RoomContextMixin, GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = RecapSerializer
 
-    @extend_schema(responses=RecapSerializer)
+    @extend_schema(responses=RecapSerializer, examples=RECAP_EXAMPLES)
     def get(self, request, code):
         room = self.get_room()
         member = self.get_membership() is not None

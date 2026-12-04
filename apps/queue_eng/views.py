@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.catalog.search.cache import ordered_tracks
 from apps.catalog.serializers import TrackSerializer
+from apps.core.openapi_examples import ENQUEUE_EXAMPLES
 from apps.queue_eng.models import QueueItem, RoomSharedCrate
 from apps.queue_eng.serializers import (
     CrateSerializer,
@@ -88,7 +89,9 @@ class EnqueueView(RoomContextMixin, GenericAPIView):
     permission_classes = [IsAuthenticated, IsRoomMember]
     serializer_class = EnqueueSerializer
 
-    @extend_schema(request=EnqueueSerializer, responses=EnqueueResponseSerializer)
+    @extend_schema(
+        request=EnqueueSerializer, responses=EnqueueResponseSerializer, examples=ENQUEUE_EXAMPLES
+    )
     def post(self, request, code):
         body = EnqueueSerializer(data=request.data)
         body.is_valid(raise_exception=True)

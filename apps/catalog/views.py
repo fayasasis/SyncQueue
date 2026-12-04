@@ -20,6 +20,7 @@ from apps.catalog.serializers import (
     search_payload,
 )
 from apps.core.exceptions import NotAMember, RoomEnded
+from apps.core.openapi_examples import SEARCH_EXAMPLES
 from apps.rooms.models import Room, RoomMembership
 from apps.rooms.services import codes
 
@@ -76,7 +77,11 @@ class SearchView(GenericAPIView):
     serializer_class = SearchRequestSerializer
     throttle_scope = "search"
 
-    @extend_schema(request=SearchRequestSerializer, responses=SearchResponseSerializer)
+    @extend_schema(
+        request=SearchRequestSerializer,
+        responses=SearchResponseSerializer,
+        examples=SEARCH_EXAMPLES,
+    )
     def post(self, request):
         from apps.queue_eng.services import crates
 
