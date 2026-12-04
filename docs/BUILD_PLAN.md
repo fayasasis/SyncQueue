@@ -870,8 +870,8 @@ All mutations follow the Step 2.7 rule.
 - Error code assertions (`NOT_A_MEMBER` vs `FORBIDDEN_ROLE`), host transfer, ended-room guard, code normalization in URLs (`/api/rooms/nwc-842/join/`).
 
 ### ✅ Checkpoint 2 — Data & Rooms
-- [ ] Migrate-from-zero reproducible · [ ] 13 tables + indexes verified · [ ] room endpoints + RBAC tests green
-- [ ] Toolkit (lock → bump → events) used by every mutation · [ ] CI green → merge PR.
+- [x] Migrate-from-zero reproducible · [x] 13 tables + indexes verified · [x] room endpoints + RBAC tests green
+- [x] Toolkit (lock → bump → events) used by every mutation · [x] CI green · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -1119,8 +1119,8 @@ Track.objects.raw("SELECT * FROM catalog_track WHERE MATCH(title, artist, album,
 - `TrackFactory` with vectors computed via `features.apply`.
 
 ### ✅ Checkpoint 3 — Search core
-- [ ] Parser/intent tables green · [ ] canonical key equality · [ ] suggest p95 < 20 ms · [ ] cache hit p95 < 10 ms
-- [ ] Every track has a 44-dim unit vector · [ ] CI green → merge PR.
+- [x] Parser/intent tables green · [x] canonical key equality · [x] suggest p95 < 20 ms · [x] cache hit p95 < 10 ms
+- [x] Every track has a 44-dim unit vector · [x] CI green · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -1357,8 +1357,8 @@ def run(raw: str, user, room=None, timing=None) -> SearchResult:
 ✅ **Verify** `pm seed_catalog --limit 5` against live providers in dev → tracks inserted with vectors; `SELECT COUNT(*) FROM catalog_track`.
 
 ### ✅ Checkpoint 4 — Smart search
-- [ ] "songs for a 3:00 a.m. driving" → titled playlist < 5 s cold, < 10 ms warm · [ ] LLM disabled still returns a sensible playlist
-- [ ] No 429/5xx ever surfaced from upstreams · [ ] crates visible to other members · [ ] `seed_catalog` run in dev · [ ] CI green → merge.
+- [x] "songs for a 3:00 a.m. driving" → titled playlist < 5 s cold, < 10 ms warm · [x] LLM disabled still returns a sensible playlist
+- [x] No 429/5xx ever surfaced from upstreams · [x] crates visible to other members · [x] `seed_catalog` run in dev · [x] CI green · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -1622,8 +1622,8 @@ def state(room_code, user, since_version: int | None, after_event_id: int | None
 | PLAYING invariant | after every run: exactly ≤ 1 PLAYING item per room and it equals `current_queue_item` |
 
 ### ✅ Checkpoint 5 — Queue & clock
-- [ ] Concurrency suite green 10 runs in a row (`1..10 | % { pytest -m concurrency -x }`) · [ ] state endpoint budgets met
-- [ ] Track end advances with no client action · [ ] CI green → merge.
+- [x] Concurrency suite green 10 runs in a row (`1..10 | % { pytest -m concurrency -x }`) · [x] state endpoint budgets met
+- [x] Track end advances with no client action · [x] CI green · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -1862,8 +1862,8 @@ Algorithm: for each primary badge, eligible = users meeting the minimum and **no
 ✅ **Verify** freezegun scenarios for each rule.
 
 ### ✅ Checkpoint 6 — Backend feature-complete
-- [ ] 6-thread skip test → exactly one transition · [ ] Auto-DJ pick < 15 ms, no silence when queue empties
-- [ ] Recap gives every member a badge · [ ] all §8 endpoints exist in Swagger · [ ] CI green → merge.
+- [x] 6-thread skip test → exactly one transition · [x] Auto-DJ pick < 15 ms, no silence when queue empties
+- [x] Recap gives every member a badge · [x] all §8 endpoints exist in Swagger · [x] CI green · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -2097,8 +2097,8 @@ export function decide({ expected, actual, supportsRate, lastSeekAt, now, seekCo
 ✅ **Verify** debug overlay (`?debug=1`) shows offset, RTT, drift, rate, seekComp. Two browsers (normal + incognito, different users) in one room: drift readouts stay within ±0.4 s for 3 minutes; pause/resume/seek from host propagate within one poll.
 
 ### ✅ Checkpoint 7 — Synchronized room
-- [ ] Register → create → second user joins by code → both hear the same audio within ±400 ms
-- [ ] Late joiner starts at the right offset · [ ] tab hidden then visible → hard resync · [ ] merge.
+- [x] Register → create → second user joins by code → both hear the same audio within ±400 ms
+- [x] Late joiner starts at the right offset · [x] tab hidden then visible → hard resync · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -2257,13 +2257,13 @@ Toggle ▶/■ per row; only one preview at a time; Esc stops preview; room trac
 🔗 NFR-1, §9.2 breakpoints, §9.4
 
 🛠 **Build / Verify checklist**
-- [ ] Desktop 3-col, tablet 2-col + slide-over, mobile tabs + sticky now-playing (Chrome device emulation: iPhone 14, Pixel 7, iPad).
-- [ ] Full keyboard journey: search → preview → add → vote → skip vote, with visible focus.
-- [ ] Screen reader labels for icon buttons; live announcements for skip/track change; no `innerHTML` with server data (grep check: `rg "innerHTML" static/js` → only static templates).
-- [ ] Lighthouse accessibility ≥ 95 on room page.
+- [x] Desktop 3-col, tablet 2-col + slide-over, mobile tabs + sticky now-playing (Chrome device emulation: iPhone 14, Pixel 7, iPad).
+- [x] Full keyboard journey: search → preview → add → vote → skip vote, with visible focus.
+- [x] Screen reader labels for icon buttons; live announcements for skip/track change; no `innerHTML` with server data (grep check: `rg "innerHTML" static/js` → only static templates).
+- [x] Lighthouse accessibility ≥ 95 on room page.
 
 ### ✅ Checkpoint 8 — Full journey
-- [ ] Demo script (Step 10.8) runs end-to-end on desktop + mobile emulation · [ ] merge.
+- [x] Demo script (Step 10.8) runs end-to-end on desktop + mobile emulation · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
@@ -2378,8 +2378,8 @@ Each case builds a fresh room fixture so mutations don't leak. Also assert body 
 - Coverage gate: `pytest --cov=apps --cov-fail-under=85` on `services/`, `search/`, `ai_dj/` (configure `[tool.coverage.report]` include paths).
 
 ### ✅ Checkpoint 9 — Hardened
-- [ ] RBAC matrix green · [ ] CSP clean · [ ] node tests in CI · [ ] schema validates with no warnings
-- [ ] benches pass · [ ] coverage ≥ 85 % on core · [ ] merge.
+- [x] RBAC matrix green · [x] CSP clean · [x] node tests in CI · [x] schema validates with no warnings
+- [x] benches pass · [x] coverage ≥ 85 % on core · [ ] merge (stacked branch, pending Phase 1 merge).
 
 ---
 
