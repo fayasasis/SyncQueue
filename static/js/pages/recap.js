@@ -1,6 +1,7 @@
 import { api } from "../core/api.js";
 import { $, fmtTime, h, pageData, toast, toastError } from "../core/dom.js";
 import { energyChart } from "../recap/energyChart.js";
+import { EMOJI } from "../room/reactions.js";
 
 const { code } = pageData();
 const ARC_LABEL = {
@@ -31,7 +32,20 @@ function render(data) {
     stat("Listening time", fmtTime(s.total_listening_ms)),
     stat("Peak listeners", s.peak_listeners),
     stat("Contributors", s.unique_contributors),
+    stat("Live reactions", s.total_reactions ?? 0),
   );
+  const fav = s.crowd_favourite;
+  $("#crowd-fav").hidden = !fav;
+  if (fav) {
+    $("#fav-title").textContent = fav.title;
+    $("#fav-artist").textContent = `${fav.artist}${fav.is_ai_pick ? " · 🤖 an Auto-DJ pick" : ""}`;
+    $("#fav-reactions").replaceChildren(
+      ...Object.entries(fav.reactions)
+        .filter(([emoji]) => EMOJI[emoji])
+        .sort((a, b) => b[1] - a[1])
+        .map(([emoji, n]) => h("span", { class: "chip" }, `${EMOJI[emoji]} ${n}`)),
+    );
+  }
   $("#energy-chart").replaceChildren(energyChart(s.energy_arc ?? []));
   const mine = data.my_badge?.user_id;
   $("#badges").replaceChildren(

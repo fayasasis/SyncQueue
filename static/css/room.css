@@ -182,6 +182,86 @@
   color: var(--warn);
 }
 
+/* Live reactions */
+.reactions {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.react-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 40px;
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.react-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.react-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.react-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+}
+.react-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.react-count {
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.react-count:empty {
+  display: none;
+}
+.react-btn.pulse {
+  animation: react-pulse 600ms var(--ease);
+}
+.burst {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bubble {
+  position: absolute;
+  bottom: -2rem;
+  left: var(--x, 50%);
+  font-size: calc(1.8rem * var(--scale, 1));
+  animation: bubble-rise 2.6s var(--ease) forwards;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 45%));
+}
+@keyframes bubble-rise {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--drift, 0), -240px) scale(1.15);
+    opacity: 0;
+  }
+}
+@keyframes react-pulse {
+  50% {
+    border-color: var(--accent-strong);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
 /* Queue */
 .queue,
 .members,

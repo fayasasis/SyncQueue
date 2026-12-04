@@ -4,6 +4,16 @@ import { api } from "../core/api.js";
 import { mergeEvents } from "../core/store.js";
 
 export const SEED_SAMPLES = 3;
+// High-frequency events with their own UI. Kept out of the 100-event history so a burst of
+// taps never pushes real activity out; delivered per poll as ``bursts`` instead.
+export const BURST_TYPES = new Set(["REACTION"]);
+
+export function splitEvents(events = []) {
+  const bursts = [];
+  const rest = [];
+  for (const e of events) (BURST_TYPES.has(e.type) ? bursts : rest).push(e);
+  return { bursts, rest };
+}
 
 export function nextInterval(state, serverNow, hidden) {
   if (hidden) return 6000;
@@ -31,15 +41,17 @@ export function startRoomSync({ code, store, clock, onError, onFatal }) {
     const prev = store.get();
     version = data.version;
     lastEventId = data.last_event_id ?? lastEventId;
-    const events = mergeEvents(prev.events, data.events);
+    const { bursts, rest } = splitEvents(data.events);
+    const events = mergeEvents(prev.events, rest);
     if (data.changed) {
-      store.set({ ...data, events, connection: "ok" });
+      store.set({ ...data, events, bursts, connection: "ok" });
     } else {
       store.set({
         version: data.version,
         skip: data.skip,
         active_listeners: data.active_listeners,
         events,
+        bursts,
         connection: "ok",
       });
     }

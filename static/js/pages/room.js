@@ -10,6 +10,7 @@ import { mountCrates } from "../room/cratesView.js";
 import { mountMembers } from "../room/membersView.js";
 import { mountNowPlaying } from "../room/nowPlaying.js";
 import { mountQueue } from "../room/queueView.js";
+import { mountReactions } from "../room/reactions.js";
 import { startRoomSync } from "../room/roomSync.js";
 import { mountSettings } from "../room/settingsDialog.js";
 import { mountSkipBar } from "../room/skipBar.js";
@@ -188,7 +189,7 @@ function mountFeatures(ctx, player) {
     try {
       await api.post(`/api/rooms/${code}/queue/`, { track_id: track.id });
       setInQueue(row, true);
-      toast(`Queued ?${track.title}?`, { kind: "success" });
+      toast(`Queued “${track.title}”`, { kind: "success" });
       ctx.sync.now();
     } catch (err) {
       toastError(err, { code });
@@ -198,6 +199,7 @@ function mountFeatures(ctx, player) {
   mountActivity(ctx);
   mountQueue(ctx);
   mountSkipBar(ctx);
+  mountReactions(ctx);
   mountMembers(ctx);
   mountSettings(ctx);
   mountLeftTabs();

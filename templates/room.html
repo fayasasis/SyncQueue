@@ -64,12 +64,20 @@
         <div class="np-cover" id="np-cover" aria-hidden="true"></div>
         <div class="yt-host" id="yt-host" hidden></div>
         <canvas class="visualizer" id="visualizer" aria-hidden="true"></canvas>
+        <div class="burst" id="burst" aria-hidden="true"></div>
       </div>
       <div class="np-meta">
         <div class="np-chips" id="np-chips"></div>
         <h2 class="np-title" id="np-title">Nothing playing</h2>
         <p class="np-artist muted" id="np-artist">Search for a track or a vibe to get started.</p>
         <p class="np-by muted" id="np-by"></p>
+      </div>
+      <div class="reactions" id="reactions" role="group" aria-label="React to this track">
+        <button type="button" class="react-btn" data-emoji="FIRE" aria-label="Fire" aria-pressed="false">🔥<span class="react-count"></span></button>
+        <button type="button" class="react-btn" data-emoji="LOVE" aria-label="Love it" aria-pressed="false">❤️<span class="react-count"></span></button>
+        <button type="button" class="react-btn" data-emoji="DANCE" aria-label="Dancing" aria-pressed="false">💃<span class="react-count"></span></button>
+        <button type="button" class="react-btn" data-emoji="CHILL" aria-label="Chill" aria-pressed="false">😌<span class="react-count"></span></button>
+        <button type="button" class="react-btn" data-emoji="WOW" aria-label="Mind blown" aria-pressed="false">🤯<span class="react-count"></span></button>
       </div>
       <div class="progress" id="progress" aria-label="Playback position">
         <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>

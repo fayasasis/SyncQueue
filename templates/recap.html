@@ -12,6 +12,11 @@
       <a class="btn btn-ghost" href="/r/{{ page_data.code }}" id="back-room">Back to room</a></div>
   </header>
   <div class="stat-grid" id="stat-grid"></div>
+  <section class="card crowd-fav" id="crowd-fav" hidden aria-labelledby="fav-heading">
+    <h2 id="fav-heading">🏆 Crowd favourite</h2>
+    <p class="fav-title"><strong id="fav-title"></strong> <span class="muted" id="fav-artist"></span></p>
+    <div class="chips" id="fav-reactions"></div>
+  </section>
   <section class="card"><h2>Energy arc <span class="chip" id="arc-shape"></span></h2>
     <figure class="energy-chart" id="energy-chart" aria-label="Energy over the session"></figure></section>
   <section><h2>Crowd-DJ badges</h2><ul class="badge-grid" id="badges"></ul></section>
