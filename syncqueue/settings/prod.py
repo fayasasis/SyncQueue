@@ -12,3 +12,4 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
 }
+SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]  # container/nginx health checks hit plain HTTP

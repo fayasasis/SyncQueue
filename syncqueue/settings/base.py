@@ -37,6 +37,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.security.SecurityHeadersMiddleware",
 ]
 
 ROOT_URLCONF = "syncqueue.urls"
@@ -102,6 +103,21 @@ CSRF_COOKIE_HTTPONLY = False
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 CSRF_FAILURE_VIEW = "apps.core.views.csrf_failure"
 
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+# Exact media hosts verified in docs/spikes.md; re-probe before changing (no wildcards).
+CSP_MEDIA_HOSTS = env.list(
+    "CSP_MEDIA_HOSTS",
+    default=[
+        "https://api.audius.co",
+        "https://creatornode.audius.co",
+        "https://validator.eeba4a6ca56a0d87af802270217c2a51.r2.cloudflarestorage.com",
+    ],
+)
+CSP_ARTWORK_HOSTS = env.list("CSP_ARTWORK_HOSTS", default=[])
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
@@ -128,8 +144,17 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "SyncQueue API",
+    "DESCRIPTION": (
+        "Synchronized group listening rooms. Session auth (cookie) + CSRF header on writes. "
+        "Every error uses the envelope `{error: {code, message, details}}`."
+    ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "apps.core.openapi.add_error_envelope",
+    ],
 }
 
 SYNCQ = {
