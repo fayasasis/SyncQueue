@@ -1,0 +1,60 @@
+# Production reverse proxy: TLS, static files, gzip, proxying to Gunicorn (?13.1).
+upstream web {
+    server web:8000;
+    keepalive 32;
+}
+
+map $uri $static_cache {
+    # Hashed by ModuleManifestStaticFilesStorage (name.<12 hex>.ext) ? cache forever.
+    "~\.[0-9a-f]{12}\.[a-z0-9]+$" "public, max-age=31536000, immutable";
+    default "public, max-age=300";
+}
+
+server {
+    listen 80;
+    server_name _;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location = /healthz/ { proxy_pass http://web; proxy_set_header Host $host; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${SERVER_NAME};
+
+    ssl_certificate /etc/letsencrypt/live/${SERVER_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SERVER_NAME}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+
+    client_max_body_size 1m;
+    server_tokens off;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 512;
+    gzip_types application/json application/javascript text/javascript text/css image/svg+xml;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    location /static/ {
+        alias /srv/static/;
+        add_header Cache-Control $static_cache;
+        add_header X-Content-Type-Options "nosniff" always;
+        access_log off;
+    }
+
+    location / {
+        proxy_pass http://web;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Request-ID $request_id;
+        proxy_read_timeout 30s;
+    }
+}
