@@ -135,6 +135,7 @@ REST_FRAMEWORK = {
         "search": "20/min",
         "vote": "60/min",
         "skip": "20/min",
+        "react": "40/min",
         "state": "120/min",
         "join": "10/min",
         "create_room": "5/hour",

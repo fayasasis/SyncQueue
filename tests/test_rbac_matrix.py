@@ -141,6 +141,13 @@ MATRIX = [
         (403, 200, 200, 200),
     ),
     Case(
+        "react",
+        "post",
+        lambda c: f"/api/rooms/{code(c)}/reactions/",
+        lambda c: {"queue_item_id": c.playing.pk, "emoji": "FIRE"},
+        (403, 200, 200, 200),
+    ),
+    Case(
         "pin",
         "post",
         lambda c: f"/api/queue-items/{c.other_item.pk}/pin/",

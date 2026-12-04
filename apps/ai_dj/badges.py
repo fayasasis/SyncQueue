@@ -20,6 +20,7 @@ PRIMARY = [
 ]
 FALLBACK = [
     ("HYPE_MACHINE", "🔥", "The Hype Machine", "upvotes_cast"),
+    ("SPARK", "✨", "The Spark", "reactions_sent"),
     ("CURATOR", "📦", "The Curator", "crates_shared"),
     ("LOYAL_LISTENER", "🎧", "The Loyal Listener", "present_ms"),
 ]
@@ -37,6 +38,7 @@ def _reason(code: str, s: dict) -> str:
         "EXPLORER": f"Added {s['distinct_genres_added']} different genres",
         "NIGHT_OWL": f"Queued {s['night_adds']} tracks after midnight",
         "HYPE_MACHINE": f"Cast {s['upvotes_cast']} upvotes",
+        "SPARK": f"Sent {s.get('reactions_sent', 0)} live reactions",
         "CURATOR": f"Shared {s['crates_shared']} crates",
         "LOYAL_LISTENER": f"Stayed for {minutes} minutes",
         "CROWD": "Part of the crowd that kept the vibe going",
@@ -52,14 +54,14 @@ def assign(users: dict[int, dict]) -> list[dict]:
         candidates = [s for s in order if s["user_id"] not in holder and eligible(s)]
         if not candidates:
             return None
-        best = max(s[metric] for s in candidates)
-        return next(s for s in candidates if s[metric] == best)  # earliest joined wins ties
+        best = max(s.get(metric, 0) for s in candidates)
+        return next(s for s in candidates if s.get(metric, 0) == best)  # earliest joined wins ties
 
     for code, emoji, title, metric, eligible in PRIMARY:
         if (w := winner(metric, eligible)) is not None:
             holder[w["user_id"]] = (code, emoji, title)
     for code, emoji, title, metric in FALLBACK:
-        if (w := winner(metric, lambda s, m=metric: s[m] > 0)) is not None:
+        if (w := winner(metric, lambda s, m=metric: s.get(m, 0) > 0)) is not None:
             holder[w["user_id"]] = (code, emoji, title)
 
     result = []

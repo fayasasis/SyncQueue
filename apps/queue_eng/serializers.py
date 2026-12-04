@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.core.timeutils import to_ms
-from apps.queue_eng.models import RoomSharedCrate
+from apps.queue_eng.models import Reaction, RoomSharedCrate
 
 
 class CrateSerializer(serializers.ModelSerializer):
@@ -68,3 +68,14 @@ class VoteSerializer(serializers.Serializer):
 class VoteResponseSerializer(serializers.Serializer):
     vote_score = serializers.IntegerField()
     my_vote = serializers.IntegerField()
+
+
+class ReactionSerializer(serializers.Serializer):
+    queue_item_id = serializers.IntegerField(min_value=1)
+    emoji = serializers.ChoiceField(choices=Reaction.Emoji.values)
+
+
+class ReactionResponseSerializer(serializers.Serializer):
+    queue_item_id = serializers.IntegerField()
+    counts = serializers.DictField(child=serializers.IntegerField())
+    counted = serializers.BooleanField()

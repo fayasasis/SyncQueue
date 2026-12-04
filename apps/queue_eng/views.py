@@ -13,10 +13,12 @@ from apps.queue_eng.serializers import (
     CrateSerializer,
     EnqueueResponseSerializer,
     EnqueueSerializer,
+    ReactionResponseSerializer,
+    ReactionSerializer,
     VoteResponseSerializer,
     VoteSerializer,
 )
-from apps.queue_eng.services import crates, moderation, voting
+from apps.queue_eng.services import crates, moderation, reactions, voting
 from apps.queue_eng.services.enqueue import enqueue
 from apps.rooms.mixins import RoomContextMixin
 from apps.rooms.permissions import IsRoomHostOrCoDJ, IsRoomMember
@@ -165,3 +167,21 @@ class PinView(GenericAPIView):
     def delete(self, request, pk):
         get_object_or_404(QueueItem, pk=pk)
         return Response({"is_pinned": moderation.set_pinned(pk, request.user, False).is_pinned})
+
+
+class ReactionView(RoomContextMixin, GenericAPIView):
+    permission_classes = [IsAuthenticated, IsRoomMember]
+    serializer_class = ReactionSerializer
+    throttle_scope = "react"
+
+    @extend_schema(request=ReactionSerializer, responses=ReactionResponseSerializer)
+    def post(self, request, code):
+        body = ReactionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        result = reactions.react(
+            self.get_room(),
+            request.user,
+            body.validated_data["queue_item_id"],
+            body.validated_data["emoji"],
+        )
+        return Response(result)

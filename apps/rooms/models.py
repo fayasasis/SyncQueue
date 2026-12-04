@@ -99,6 +99,7 @@ class RoomEvent(models.Model):
         SETTINGS_CHANGED = "SETTINGS_CHANGED"
         PLAYBACK = "PLAYBACK"
         ROOM_ENDED = "ROOM_ENDED"
+        REACTION = "REACTION"
 
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="events")
     actor = models.ForeignKey(

@@ -43,6 +43,9 @@ class QueueItem(models.Model):
     end_reason = models.CharField(  # noqa: DJ001 - NULL while active (?6.8)
         max_length=12, choices=EndReason.choices, null=True, blank=True
     )
+    # Distinct reacting users per emoji, maintained under the item lock so polls and
+    # Auto-DJ read it without another query.
+    reaction_counts = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -87,6 +90,28 @@ class SkipVote(models.Model):
 
     def __str__(self) -> str:
         return f"skip {self.user_id}@{self.queue_item_id}"
+
+
+class Reaction(models.Model):
+    class Emoji(models.TextChoices):
+        FIRE = "FIRE", "🔥"
+        LOVE = "LOVE", "❤️"
+        DANCE = "DANCE", "💃"
+        CHILL = "CHILL", "😌"
+        WOW = "WOW", "🤯"
+
+    queue_item = models.ForeignKey(QueueItem, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    emoji = models.CharField(max_length=8, choices=Emoji.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["queue_item", "user", "emoji"], name="uq_reaction")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.emoji} {self.user_id}@{self.queue_item_id}"
 
 
 class RoomSharedCrate(models.Model):

@@ -109,12 +109,14 @@ def playback_block(room: Room) -> dict:
         "track": None,
         "added_by": None,
         "is_ai_pick": False,
+        "reactions": {},
     }
     if item:
         block["url"], block["youtube_video_id"] = playback_url(item)
         block["track"] = track_dict(item.track)
         block["added_by"] = _user(item.added_by)
         block["is_ai_pick"] = item.is_ai_pick
+        block["reactions"] = item.reaction_counts or {}
     return block
 
 

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from apps.core.timeutils import ms_between
-from apps.queue_eng.models import QueueItem, QueueVote, RoomSharedCrate, SkipVote
+from apps.queue_eng.models import QueueItem, QueueVote, Reaction, RoomSharedCrate, SkipVote
 from apps.rooms.models import Room, RoomEvent, RoomMembership
 
 NIGHT_END_HOUR = 5
@@ -83,6 +83,7 @@ def compute_stats(room: Room) -> dict:
             "title": i.track.title,
             "queue_item_id": i.pk,
             "added_by_id": i.added_by_id,
+            "reactions": sum((i.reaction_counts or {}).values()),
         }
         for i in finished
     ]
@@ -119,10 +120,32 @@ def compute_stats(room: Room) -> dict:
             "peak_bpm": max((a["bpm"] or 0 for a in arc), default=None) if arc else None,
         },
         "arc_shape": arc_shape(energies),
+        "crowd_favourite": crowd_favourite(finished),
+        "total_reactions": sum(a["reactions"] for a in arc),
         "top_moods": [m for m, _ in moods.most_common(3)],
         "top_genres": [g for g, _ in genres.most_common(3)],
         "top_languages": [lang for lang, _ in langs.most_common(3)],
         "users": user_stats(room, items),
+    }
+
+
+def crowd_favourite(finished: list[QueueItem]) -> dict | None:
+    """The finished track with the most live reactions (earliest wins ties)."""
+    best, best_total = None, 0
+    for i in finished:
+        n = sum((i.reaction_counts or {}).values())
+        if n > best_total:
+            best, best_total = i, n
+    if best is None:
+        return None
+    return {
+        "queue_item_id": best.pk,
+        "title": best.track.title,
+        "artist": best.track.artist,
+        "reactions": dict(best.reaction_counts),
+        "total": best_total,
+        "is_ai_pick": best.is_ai_pick,
+        "added_by_id": best.added_by_id,
     }
 
 
@@ -143,6 +166,7 @@ def user_stats(room: Room, items: list[QueueItem]) -> dict[int, dict]:
             "night_adds": 0,
             "upvotes_cast": 0,
             "crates_shared": 0,
+            "reactions_sent": 0,
             "present_ms": int(m.total_present_ms),
         }
         for m in members
@@ -184,4 +208,7 @@ def user_stats(room: Room, items: list[QueueItem]) -> dict[int, dict]:
     for user_id in RoomSharedCrate.objects.filter(room=room).values_list("shared_by_id", flat=True):
         if user_id in stats:
             stats[user_id]["crates_shared"] += 1
+    for user_id in Reaction.objects.filter(queue_item__room=room).values_list("user_id", flat=True):
+        if user_id in stats:
+            stats[user_id]["reactions_sent"] += 1
     return stats

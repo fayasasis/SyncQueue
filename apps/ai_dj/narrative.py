@@ -63,6 +63,9 @@ def template_text(stats: dict, names: dict[int, str]) -> str:
         "language": (stats["top_languages"] or [""])[0],
     }
     text = TEMPLATES[stats["arc_shape"]].format(**values)
+    fav = stats.get("crowd_favourite")
+    if fav and fav.get("total", 0) >= 2:
+        text += f" The crowd's favourite was {fav['title']} with {fav['total']} live reactions."
     return " ".join(text.replace("  ", " ").split())
 
 

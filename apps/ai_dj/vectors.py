@@ -55,16 +55,22 @@ DECAY = 0.93
 CHILL_PRIOR = build(85, 0.3, ["chill"], "lofi", None)
 
 
+REACTION_BONUS = 0.4
+MAX_REACTION_BONUS = 2.0
+
+
 def base_weight(item) -> float:
     if item.end_reason == "VOTE_SKIP":
         return -1.5
+    # Live reactions are a softer "more like this" than votes; a vote-skip still wins.
+    bonus = min(REACTION_BONUS * sum((item.reaction_counts or {}).values()), MAX_REACTION_BONUS)
     if item.end_reason == "HOST_SKIP":
-        return -0.5
+        return -0.5 + bonus / 2
     if item.vote_score > 0:
-        return 2.0
+        return 2.0 + bonus
     if item.vote_score < 0:
-        return 0.25
-    return 1.0
+        return 0.25 + bonus / 2
+    return 1.0 + bonus
 
 
 def taste_vector(room) -> np.ndarray | None:
