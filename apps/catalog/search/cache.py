@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import F
 
 from apps.catalog.models import SearchCache, SearchCacheTrack, Track
+from apps.core.db import retry_on_deadlock
 from apps.core.timeutils import now
 
 HIT_FLUSH_INTERVAL_S = 30.0
@@ -65,6 +66,7 @@ def get(key: str) -> CachedPlaylist | None:
     return CachedPlaylist(sc, ordered_tracks(sc.pk))
 
 
+@retry_on_deadlock
 def put(
     key: str,
     *,

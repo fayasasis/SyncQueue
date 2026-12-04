@@ -3,8 +3,9 @@
 from dataclasses import dataclass
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import transaction
 
+from apps.core.db import retry_on_deadlock
 from apps.core.models import ApiRateBucket
 from apps.core.timeutils import now
 
@@ -17,20 +18,33 @@ class BucketSpec:
     day_limit: int | None = None
 
 
-def _acquire(spec: BucketSpec, cost: float) -> bool:
+def _ensure_row(spec: BucketSpec) -> None:
+    """Idempotent INSERT IGNORE outside the locking transaction. Creating the row through
+    get_or_create under SELECT ... FOR UPDATE deadlocks when many workers race (MySQL 1213)."""
+    t = now()
+    ApiRateBucket.objects.bulk_create(
+        [
+            ApiRateBucket(
+                key=spec.key,
+                tokens=spec.capacity,
+                capacity=spec.capacity,
+                refill_per_s=spec.refill_per_s,
+                updated_at=t,
+                day=t.date(),
+                day_limit=spec.day_limit,
+            )
+        ],
+        ignore_conflicts=True,
+    )
+
+
+@retry_on_deadlock
+def _acquire(spec: BucketSpec, cost: float) -> bool | None:
     with transaction.atomic():
+        bucket = ApiRateBucket.objects.select_for_update().filter(key=spec.key).first()
+        if bucket is None:
+            return None
         t = now()
-        bucket, _ = ApiRateBucket.objects.select_for_update().get_or_create(
-            key=spec.key,
-            defaults={
-                "tokens": spec.capacity,
-                "capacity": spec.capacity,
-                "refill_per_s": spec.refill_per_s,
-                "updated_at": t,
-                "day": t.date(),
-                "day_limit": spec.day_limit,
-            },
-        )
         elapsed = max((t - bucket.updated_at).total_seconds(), 0.0)
         bucket.tokens = min(spec.capacity, bucket.tokens + elapsed * spec.refill_per_s)
         bucket.capacity, bucket.refill_per_s, bucket.day_limit = (
@@ -52,10 +66,11 @@ def _acquire(spec: BucketSpec, cost: float) -> bool:
 
 
 def try_acquire(spec: BucketSpec, cost: float = 1.0) -> bool:
-    try:
-        return _acquire(spec, cost)
-    except IntegrityError:  # two workers created the row concurrently
-        return _acquire(spec, cost)
+    result = _acquire(spec, cost)
+    if result is None:
+        _ensure_row(spec)
+        result = _acquire(spec, cost)
+    return bool(result)
 
 
 def peek(spec: BucketSpec) -> float:
