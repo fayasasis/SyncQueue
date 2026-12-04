@@ -12,7 +12,7 @@ from apps.queue_eng.models import QueueVote, RoomSharedCrate
 from apps.queue_eng.services.ranking import ranked_queue
 from apps.rooms.models import Room, RoomEvent, RoomMembership
 from apps.rooms.serializers import room_settings
-from apps.rooms.services import codes
+from apps.rooms.services import codes, host_transfer
 from apps.rooms.services.advance import maybe_advance_lazily
 from apps.rooms.services.membership import active_cutoff, heartbeat
 from apps.rooms.services.playback_source import playback_url
@@ -207,11 +207,14 @@ def _queue(room: Room, user) -> list[dict]:
 
 def _members(room: Room) -> list[dict]:
     cutoff = active_cutoff()
-    rows = (
+    rows = list(
         RoomMembership.objects.filter(room=room, left_at__isnull=True)
         .order_by("joined_at")
         .values("user_id", "user__display_name", "user__avatar_color", "role", "last_seen_at")
     )
+    host_seen = next((m["last_seen_at"] for m in rows if m["role"] == "HOST"), None)
+    if room.state != Room.State.ENDED and host_transfer.host_is_idle(room, host_seen):
+        host_transfer.maybe_transfer(room)  # lazy hand-off; the next poll shows the new host
     return [
         {
             "user_id": m["user_id"],
@@ -279,6 +282,8 @@ def state(code: str, user, since_version: int | None, after_event_id: int | None
         # Reported version stays the light read's; a newer write just triggers another delta.
         room = _load_room(code, full=True)
     queue = _queue(room, user)
+    if not queue and room.auto_dj_enabled and room.state == Room.State.PLAYING:
+        _lazy_autodj(room.pk)  # safety net; the next poll shows the pick
     return {
         "changed": True,
         **base,
@@ -311,3 +316,14 @@ def state(code: str, user, since_version: int | None, after_event_id: int | None
 def _lazy_checks(room: Room, skip: dict) -> bool:
     """Server-authoritative progress driven by polls; returns True if the room changed."""
     return maybe_advance_lazily(room) or maybe_skip_quorum_lazily(room, skip)
+
+
+def _lazy_autodj(room_id: int) -> None:
+    from apps.ai_dj.lookahead import autodj_hook
+
+    try:
+        autodj_hook(room_id, throttle=True)
+    except Exception:  # never fail a poll because of Auto-DJ
+        import logging
+
+        logging.getLogger(__name__).exception("lazy_autodj_failed")

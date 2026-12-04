@@ -38,8 +38,17 @@ def create_room(host, **fields) -> Room:
     raise RuntimeError("unreachable")  # pragma: no cover
 
 
-@retry_on_deadlock
 def update_settings(room: Room, actor, changes: dict) -> Room:
+    locked = _update_settings(room, actor, changes)
+    if changes.get("auto_dj_enabled"):
+        from apps.rooms.services.advance import after_change
+
+        after_change(room.pk)
+    return locked
+
+
+@retry_on_deadlock
+def _update_settings(room: Room, actor, changes: dict) -> Room:
     with transaction.atomic():
         locked = lock_room(room.pk)
         applied = {}
@@ -101,8 +110,16 @@ def finish_current_item(room: Room, status: str, reason: str) -> None:
     item.save(update_fields=["status", "ended_at", "end_reason"])
 
 
-@retry_on_deadlock
 def end_room(room: Room, actor) -> Room:
+    from apps.ai_dj.service import safe_generate_final
+
+    ended = _end_room(room, actor)
+    safe_generate_final(ended)  # after commit: the final recap is frozen
+    return ended
+
+
+@retry_on_deadlock
+def _end_room(room: Room, actor) -> Room:
     from apps.queue_eng.models import QueueItem
 
     with transaction.atomic():

@@ -52,6 +52,7 @@ def test_listener_bulk_is_capped_with_reasons(auth_client, room, listener, track
 
 
 def test_playing_item_does_not_count_toward_cap(auth_client, room, listener, tracks):
+    Room.objects.filter(pk=room.pk).update(auto_dj_enabled=False)  # keep the catalog unpicked
     client = auth_client(listener)
     ts = tracks(6)
     for t in ts:

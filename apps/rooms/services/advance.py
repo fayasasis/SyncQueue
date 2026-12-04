@@ -109,13 +109,42 @@ def advance(room_id: int, expected_item_id: int | None, reason: str) -> bool:
 
 
 def after_change(room_id: int) -> None:
-    """Post-commit hook: Auto-DJ lookahead (Phase 6). Never lets a hook failure escape."""
+    """Post-commit hooks: Auto-DJ lookahead and (flagged) YouTube resolution of the next
+    track. Never lets a hook failure escape."""
     try:
         from apps.ai_dj.lookahead import autodj_hook
 
         autodj_hook(room_id)
     except Exception:
         log.exception("autodj_hook_failed", extra={"room_id": room_id})
+    try:
+        _resolve_youtube_lookahead(room_id)
+    except Exception:
+        log.exception("youtube_lookahead_failed", extra={"room_id": room_id})
+
+
+def _resolve_youtube_lookahead(room_id: int) -> None:
+    from django.conf import settings
+
+    if not settings.SYNCQ["YOUTUBE_ENABLED"]:
+        return
+    from apps.ai_dj.lookahead import spawn
+    from apps.catalog.providers import youtube
+
+    nxt = ranked_queue(room_id).first()
+    if nxt is not None and youtube.should_resolve(nxt.track):
+        spawn(_resolve_in_thread, nxt.track)
+
+
+def _resolve_in_thread(track) -> None:
+    from django.db import connection
+
+    from apps.catalog.providers import youtube
+
+    try:
+        youtube.resolve(track)
+    finally:
+        connection.close()
 
 
 def track_end(room: Room):

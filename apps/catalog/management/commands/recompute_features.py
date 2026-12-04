@@ -38,4 +38,7 @@ class Command(BaseCommand):
             Track.objects.bulk_update(rows, fields, batch_size=batch)
             updated += len(rows)
             last_id = rows[-1].pk
+        from apps.ai_dj.recommender import VECTORS
+
+        VECTORS.clear()  # this process; web workers refresh within VectorCache.TTL_S
         self.stdout.write(f"recomputed={updated}")
