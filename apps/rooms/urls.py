@@ -1,2 +1,20 @@
+from django.urls import path
+
+from apps.rooms import views
+
 app_name = "rooms"
-urlpatterns = []
+urlpatterns = [
+    path("", views.RoomListCreateView.as_view(), name="list"),
+    path("<str:code>/", views.RoomDetailView.as_view(), name="detail"),
+    path("<str:code>/join/", views.JoinView.as_view(), name="join"),
+    path("<str:code>/leave/", views.LeaveView.as_view(), name="leave"),
+    path("<str:code>/members/", views.MembersView.as_view(), name="members"),
+    path(
+        "<str:code>/members/<int:user_id>/role/",
+        views.MemberRoleView.as_view(),
+        name="member-role",
+    ),
+    path("<str:code>/settings/", views.SettingsView.as_view(), name="settings"),
+    path("<str:code>/end/", views.EndView.as_view(), name="end"),
+    path("<str:code>/events/", views.EventsView.as_view(), name="events"),
+]
