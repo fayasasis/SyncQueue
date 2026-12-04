@@ -17,3 +17,11 @@ markers = [
     "bench: latency benchmarks (deselect with -m 'not bench')",
     "concurrency: multi-threaded transactional tests",
 ]
+
+[tool.coverage.run]
+source = ["apps"]
+omit = ["*/migrations/*", "*/tests/*"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true

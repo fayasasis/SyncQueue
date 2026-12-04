@@ -42,8 +42,19 @@ jobs:
         run: ruff check . && ruff format --check .
       - name: Check migrations
         run: python manage.py makemigrations --check --dry-run
+      - name: Validate OpenAPI schema
+        run: python manage.py spectacular --validate --fail-on-warn --file schema.yml
       - name: Run tests
         run: pytest -m "not bench" --cov=apps --cov-report=xml
+      - name: Coverage gate on core logic
+        run: >-
+          coverage report --fail-under=85
+          --include="apps/*/services/*,apps/catalog/search/*,apps/catalog/hydrator.py,apps/catalog/features.py,apps/catalog/providers/*,apps/ai_dj/*,apps/core/ratelimit.py,apps/core/db.py"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: JavaScript unit tests
+        run: node --test tests_js/
       - uses: actions/upload-artifact@v4
         with:
           name: coverage

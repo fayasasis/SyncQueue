@@ -1,0 +1,14 @@
+{
+  "description": "Shared queue-ranking fixture: tests/test_ranking_parity.py checks Python's RANK_ORDER and tests_js/ranking.test.mjs checks the JS comparator against the same expected order.",
+  "items": [
+    {"id": 1, "is_pinned": false, "is_ai_pick": true, "vote_score": 9, "created_at_ms": 1000},
+    {"id": 2, "is_pinned": false, "is_ai_pick": false, "vote_score": 0, "created_at_ms": 2000},
+    {"id": 3, "is_pinned": false, "is_ai_pick": false, "vote_score": 3, "created_at_ms": 3000},
+    {"id": 4, "is_pinned": true, "is_ai_pick": false, "vote_score": -4, "created_at_ms": 4000},
+    {"id": 5, "is_pinned": false, "is_ai_pick": false, "vote_score": 0, "created_at_ms": 1500},
+    {"id": 6, "is_pinned": false, "is_ai_pick": false, "vote_score": 3, "created_at_ms": 3000},
+    {"id": 7, "is_pinned": true, "is_ai_pick": true, "vote_score": 0, "created_at_ms": 500},
+    {"id": 8, "is_pinned": false, "is_ai_pick": false, "vote_score": -1, "created_at_ms": 100}
+  ],
+  "expected_order": [4, 7, 3, 6, 5, 2, 8, 1]
+}
