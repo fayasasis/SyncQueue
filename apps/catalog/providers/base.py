@@ -15,7 +15,7 @@ PER_CALL_TIMEOUT_S = 3.5
 # gateway host; its redirects land on the hosts that CSP media-src lists explicitly.
 AUDIUS_MEDIA_HOSTS = frozenset({"api.audius.co"})
 ITUNES_MEDIA_SUFFIXES = (".itunes.apple.com", ".mzstatic.com")
-API_HOSTS = frozenset({"api.audius.co", "itunes.apple.com"})
+API_HOSTS = frozenset({"api.audius.co", "itunes.apple.com", "www.googleapis.com"})
 
 
 class UnsafeURL(ValueError):
