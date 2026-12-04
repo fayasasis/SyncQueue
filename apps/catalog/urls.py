@@ -1,2 +1,10 @@
+from django.urls import path
+
+from apps.catalog import views
+
 app_name = "catalog"
-urlpatterns = []
+urlpatterns = [
+    path("suggest/", views.SuggestView.as_view(), name="suggest"),
+    path("tracks/<int:pk>/", views.TrackDetailView.as_view(), name="track"),
+    path("playlists/<int:pk>/", views.PlaylistView.as_view(), name="playlist"),
+]
