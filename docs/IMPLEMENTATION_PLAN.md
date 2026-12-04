@@ -638,8 +638,8 @@ Cold start (no history): seed from current track; else from the room's most rece
 - `tracks_played`, `tracks_skipped`, `ai_picks`, `total_listening_ms`, `unique_contributors`, `peak_listeners`.
 - `skip_survival_rate = completed / (completed + vote_skipped)`.
 - `energy_arc`: list of `{t_min, bpm, energy, title}` per played track; `start` = mean of first 3, `peak` = max rolling-3 mean, `end` = mean of last 3.
-- `arc_shape` (deterministic): slope & variance of energy series →
-  `SLOW_BURN` (slope > +0.1), `COOL_DOWN` (slope < −0.1), `PEAK_AND_LAND` (peak in middle third, end < peak − 0.15), `ROLLERCOASTER` (std > 0.2), else `STEADY_CRUISE`.
+- `arc_shape` (deterministic): slope & variance of energy series, pattern shapes checked first (a slope over normalized time is dominated by where the session ends) →
+  `PEAK_AND_LAND` (peak of rolling-3 mean in middle third, start and end < peak − 0.15), `ROLLERCOASTER` (std of the detrended series > 0.2), `SLOW_BURN` (slope > +0.1), `COOL_DOWN` (slope < −0.1), else `STEADY_CRUISE`.
 - `top_moods`, `top_genres`, `top_languages`.
 - Per user: `tracks_added`, `net_upvotes_received` (Σ vote_score of own items), `upvote_efficiency = net_upvotes_received / tracks_added`, `skip_votes_cast`, `skip_alignment = skip votes on items that ended VOTE_SKIP / skip votes cast`, `distinct_genres_added`, `night_adds` (added 00:00–04:59 in `room.timezone`), `upvotes_cast`, `crates_shared`, `present_ms`.
 
