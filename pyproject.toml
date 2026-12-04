@@ -12,6 +12,7 @@ select = ["E", "F", "I", "B", "UP", "DJ", "SIM"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "syncqueue.settings.test"
 python_files = ["test_*.py"]
+testpaths = ["apps", "tests"]  # tests_e2e/ needs a running server (see its docstring)
 addopts = "-q --strict-markers"
 markers = [
     "bench: latency benchmarks (deselect with -m 'not bench')",
