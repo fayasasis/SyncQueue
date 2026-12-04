@@ -22,6 +22,12 @@ the room ends, a Session Vibe Recap tells the story and gives every listener a b
 | F6 | Session Vibe Recap | Energy-arc chart, stats, a narrative and deterministic Crowd-DJ badges for every participant; shareable as an image. |
 | F7 | Roles | Host, Co-DJ and Listener permissions enforced server-side for every endpoint. |
 
+### v1.1 additions
+
+| | Feature | What it does |
+|---|---|---|
+| X1 | Live reactions | Tap 🔥 ❤️ 💃 😌 🤯 on the playing track; everyone sees the emoji float up. Reactions boost the Auto-DJ taste vector and feed the recap's *Crowd favourite* and *The Spark* badge. |
+
 ## Architecture
 
 ```
