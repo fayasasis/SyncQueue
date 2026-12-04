@@ -8,6 +8,7 @@ the room ends, a Session Vibe Recap tells the story and gives every listener a b
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md) — scope, architecture, data model, API contract
 - [Build plan](docs/BUILD_PLAN.md) — phases, steps and checkpoints
 - [Provider spikes](docs/spikes.md) — what is verified, enabled or disabled, and why
+- [v1.1 plan](docs/V1_1_PLAN.md) — remaining feature work (moderation, take-it-home, party mode)
 - [Performance](docs/perf.md) · [Acceptance](docs/ACCEPTANCE.md) · [Demo script](docs/DEMO_SCRIPT.md)
 
 ## Features
