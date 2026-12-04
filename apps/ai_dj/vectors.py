@@ -111,7 +111,7 @@ def target_vector(room) -> np.ndarray:
 
 
 def top_blocks(v: np.ndarray) -> tuple[str | None, str | None, str | None]:
-    """Strongest (language, mood, genre) in a vector ? used for refill seed queries."""
+    """Strongest (language, mood, genre) in a vector; used for refill seed queries."""
     langs = v[LANG_OFFSET : LANG_OFFSET + len(LANGUAGES)]
     moods = v[MOOD_OFFSET : MOOD_OFFSET + len(MOODS)]
     genres = v[GENRE_OFFSET : GENRE_OFFSET + len(GENRES)]

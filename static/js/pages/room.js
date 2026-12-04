@@ -2,10 +2,20 @@ import { api, ensureCsrf } from "../core/api.js";
 import { createClock } from "../core/clock.js";
 import { $, $$, pageData, toast, toastError } from "../core/dom.js";
 import { createStore } from "../core/store.js";
+import { createPreviewPlayer } from "../player/previewPlayer.js";
 import { createSyncPlayer } from "../player/syncPlayer.js";
 import { createVisualizer } from "../player/visualizer.js";
+import { mountActivity } from "../room/activityView.js";
+import { mountCrates } from "../room/cratesView.js";
+import { mountMembers } from "../room/membersView.js";
 import { mountNowPlaying } from "../room/nowPlaying.js";
+import { mountQueue } from "../room/queueView.js";
 import { startRoomSync } from "../room/roomSync.js";
+import { mountSettings } from "../room/settingsDialog.js";
+import { mountSkipBar } from "../room/skipBar.js";
+import { createDrawer } from "../search/playlistDrawer.js";
+import { mountSearch } from "../search/searchController.js";
+import { setInQueue } from "../search/trackRow.js";
 
 const { code, display_code: displayCode } = pageData();
 const debug = new URLSearchParams(location.search).has("debug");
@@ -71,6 +81,10 @@ async function enterStudio() {
   const player = createSyncPlayer({
     store,
     clock,
+    youtubeFactory: async () => {
+      const { createYoutubeAdapter } = await import("../player/adapters/youtubeAdapter.js");
+      return createYoutubeAdapter($("#yt-host"));
+    },
     onNeedsUnlock: (needed) => ($("#unlock").hidden = !needed),
     onStatus: (status) => {
       if (status.visualizer) visualizer.setMode(status.visualizer);
@@ -93,8 +107,10 @@ async function enterStudio() {
   volume.value = String(Math.round(player.userVolume * 100));
   volume.addEventListener("input", () => player.setUserVolume(Number(volume.value) / 100));
 
-  mountNowPlaying({ store, clock, code, sync, confirm: confirmDialog });
+  const ctx = { store, clock, code, sync, confirm: confirmDialog };
+  mountNowPlaying(ctx);
   mountHeader(sync);
+  mountFeatures(ctx, player);
   window.syncq = { store, clock, player, sync }; // handy for debugging in the console
   await sync.start();
   return { sync, player };
@@ -158,3 +174,44 @@ export const roomContext = { store, clock, code, confirm: confirmDialog };
     else toastError(err, { code });
   }
 })();
+
+
+function mountFeatures(ctx, player) {
+  const preview = createPreviewPlayer(player);
+  const drawer = createDrawer({ ...ctx, preview });
+  mountSearch({
+    onSearch: (q) => drawer.search(q),
+    onOpenPlaylist: (id, label) => drawer.openPlaylist(id, label),
+    onOpenTrack: (id) => drawer.openTrack(id),
+  });
+  async function addTrack(track, row) {
+    try {
+      await api.post(`/api/rooms/${code}/queue/`, { track_id: track.id });
+      setInQueue(row, true);
+      toast(`Queued ?${track.title}?`, { kind: "success" });
+      ctx.sync.now();
+    } catch (err) {
+      toastError(err, { code });
+    }
+  }
+  mountCrates({ ...ctx, preview, addTrack });
+  mountActivity(ctx);
+  mountQueue(ctx);
+  mountSkipBar(ctx);
+  mountMembers(ctx);
+  mountSettings(ctx);
+  mountLeftTabs();
+}
+
+function mountLeftTabs() {
+  const tabs = $$("#panel-left [role=tab]");
+  tabs.forEach((tab) =>
+    tab.addEventListener("click", () => {
+      tabs.forEach((t) => {
+        const selected = t === tab;
+        t.setAttribute("aria-selected", String(selected));
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !selected;
+      });
+    }),
+  );
+}

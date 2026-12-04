@@ -2,6 +2,9 @@
 .page-room main {
   max-width: 1600px;
 }
+.page-room {
+  overflow-x: clip;
+}
 .studio-head {
   display: flex;
   justify-content: space-between;
@@ -446,11 +449,15 @@
     max-height: none;
     z-index: 30;
     transform: translateX(-105%);
-    transition: transform var(--t-med) var(--ease);
+    /* closed slide-over must not be focusable (would scroll the page sideways) */
+    visibility: hidden;
+    transition: transform var(--t-med) var(--ease), visibility 0s linear var(--t-med);
     border-radius: 0 var(--r-lg) var(--r-lg) 0;
   }
   .panel-left.open {
     transform: none;
+    visibility: visible;
+    transition: transform var(--t-med) var(--ease), visibility 0s;
     box-shadow: var(--shadow-2);
   }
   .mobile-tabs {

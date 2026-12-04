@@ -150,4 +150,16 @@ main {
   .me-chip {
     display: none;
   }
+  .brand-text {
+    display: none;
+  }
+  .topbar-nav {
+    flex-wrap: nowrap;
+    gap: var(--s-1);
+  }
+  .topbar-nav .btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: var(--fs-sm);
+  }
 }
