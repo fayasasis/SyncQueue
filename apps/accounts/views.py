@@ -97,3 +97,50 @@ class MeView(APIView):
             setattr(request.user, field, value)
         request.user.save(update_fields=[*serializer.validated_data, "display_name"])
         return Response(UserDetailSerializer(request.user).data)
+
+
+class SessionsView(APIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = EmptySerializer
+
+    def get(self, request):
+        from apps.ai_dj.models import SessionRecap
+        from apps.core.timeutils import to_ms
+        from apps.rooms.models import RoomMembership
+
+        try:
+            page = max(int(request.query_params.get("page", 1)), 1)
+        except ValueError:
+            page = 1
+        size = 20
+        rows = list(
+            RoomMembership.objects.filter(user=request.user)
+            .select_related("room")
+            .order_by("-joined_at")[(page - 1) * size : page * size + 1]
+        )
+        recaps = {
+            r.room_id: r
+            for r in SessionRecap.objects.filter(room_id__in=[m.room_id for m in rows[:size]])
+        }
+        results = []
+        for m in rows[:size]:
+            recap = recaps.get(m.room_id)
+            badge = None
+            if recap:
+                badge = next(
+                    (b for b in recap.badges_json if b["user_id"] == request.user.pk), None
+                )
+            results.append(
+                {
+                    "room_code": m.room.code,
+                    "display_code": m.room.display_code,
+                    "room_name": m.room.name,
+                    "role": m.role,
+                    "state": m.room.state,
+                    "joined_at_ms": to_ms(m.joined_at),
+                    "ended_at_ms": to_ms(m.room.ended_at),
+                    "my_badge": badge,
+                    "recap_available": recap is not None,
+                }
+            )
+        return Response({"results": results, "next_page": page + 1 if len(rows) > size else None})
