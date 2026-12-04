@@ -53,6 +53,8 @@ def heartbeat(membership: RoomMembership) -> bool:
     """Throttled presence write; returns True when a row was updated."""
     write_s = _cfg("HEARTBEAT_WRITE_S")
     t = now()
+    if membership.last_seen_at >= t - timedelta(seconds=write_s):
+        return False  # not due; skip the round-trip entirely
     updated = RoomMembership.objects.filter(
         pk=membership.pk, last_seen_at__lt=t - timedelta(seconds=write_s)
     ).update(last_seen_at=t, total_present_ms=F("total_present_ms") + write_s * 1000)

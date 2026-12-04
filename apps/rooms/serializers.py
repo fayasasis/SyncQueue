@@ -146,3 +146,9 @@ class EventSerializer(serializers.ModelSerializer):
 
     def get_at_ms(self, event: RoomEvent) -> int | None:
         return to_ms(event.created_at)
+
+
+class PlaybackSerializer(StrictSerializer):
+    action = serializers.ChoiceField(choices=["play", "pause", "seek", "skip"])
+    position_ms = serializers.IntegerField(required=False, min_value=0)
+    queue_item_id = serializers.IntegerField(required=False, min_value=1)

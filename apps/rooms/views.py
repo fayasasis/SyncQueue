@@ -18,12 +18,13 @@ from apps.rooms.permissions import IsRoomHost, IsRoomMember
 from apps.rooms.serializers import (
     EventSerializer,
     MemberSerializer,
+    PlaybackSerializer,
     RoleSerializer,
     RoomCreateSerializer,
     RoomSerializer,
     RoomSettingsSerializer,
 )
-from apps.rooms.services import lifecycle, membership
+from apps.rooms.services import lifecycle, membership, playback, snapshot
 from apps.rooms.services.membership import active_cutoff
 
 LOBBY_WINDOW = timedelta(hours=2)
@@ -175,3 +176,57 @@ class EventsView(RoomContextMixin, ListAPIView):
 
     def get_queryset(self):
         return RoomEvent.objects.filter(room=self.get_room()).select_related("actor")
+
+
+def _int_param(request, name: str) -> int | None:
+    raw = request.query_params.get(name)
+    if raw in (None, ""):
+        return None
+    try:
+        return max(int(raw), 0)
+    except ValueError as exc:
+        from rest_framework.exceptions import ValidationError
+
+        raise ValidationError({name: ["Must be an integer."]}) from exc
+
+
+class StateView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = EmptySerializer
+    throttle_scope = "state"
+
+    @extend_schema(
+        parameters=[OpenApiParameter("v", int), OpenApiParameter("e", int)],
+        responses={200: dict},
+    )
+    def get(self, request, code):
+        data = snapshot.state(
+            code, request.user, _int_param(request, "v"), _int_param(request, "e")
+        )
+        response = Response(data)
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+class PlaybackView(RoomContextMixin, GenericAPIView):
+    permission_classes = [IsAuthenticated, IsRoomHost]
+    serializer_class = PlaybackSerializer
+
+    @extend_schema(request=PlaybackSerializer, responses={200: dict})
+    def post(self, request, code):
+        body = PlaybackSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        room = self.get_room()
+        playback.control(
+            room,
+            request.user,
+            body.validated_data["action"],
+            position_ms=body.validated_data.get("position_ms"),
+            queue_item_id=body.validated_data.get("queue_item_id"),
+        )
+        fresh = Room.objects.select_related(
+            "current_queue_item__track", "current_queue_item__added_by"
+        ).get(pk=room.pk)
+        return Response(
+            {"version": fresh.state_version, "playback": snapshot.playback_block(fresh)}
+        )

@@ -17,4 +17,6 @@ urlpatterns = [
     path("<str:code>/settings/", views.SettingsView.as_view(), name="settings"),
     path("<str:code>/end/", views.EndView.as_view(), name="end"),
     path("<str:code>/events/", views.EventsView.as_view(), name="events"),
+    path("<str:code>/state/", views.StateView.as_view(), name="state"),
+    path("<str:code>/playback/", views.PlaybackView.as_view(), name="playback"),
 ]
