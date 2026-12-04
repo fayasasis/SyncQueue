@@ -6,6 +6,7 @@ import { createPreviewPlayer } from "../player/previewPlayer.js";
 import { createSyncPlayer } from "../player/syncPlayer.js";
 import { createVisualizer } from "../player/visualizer.js";
 import { mountActivity } from "../room/activityView.js";
+import { mountChat } from "../room/chat.js";
 import { mountCrates } from "../room/cratesView.js";
 import { mountMembers } from "../room/membersView.js";
 import { mountNowPlaying } from "../room/nowPlaying.js";
@@ -200,6 +201,7 @@ function mountFeatures(ctx, player) {
   mountQueue(ctx);
   mountSkipBar(ctx);
   mountReactions(ctx);
+  mountChat(ctx);
   mountMembers(ctx);
   mountSettings(ctx);
   mountLeftTabs();

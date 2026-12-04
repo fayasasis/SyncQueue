@@ -4,9 +4,9 @@ import { api } from "../core/api.js";
 import { mergeEvents } from "../core/store.js";
 
 export const SEED_SAMPLES = 3;
-// High-frequency events with their own UI. Kept out of the 100-event history so a burst of
-// taps never pushes real activity out; delivered per poll as ``bursts`` instead.
-export const BURST_TYPES = new Set(["REACTION"]);
+// Events with their own UI (reactions, chat). Kept out of the 100-event activity history so a
+// burst of taps or messages never pushes real activity out; delivered per poll as ``bursts``.
+export const BURST_TYPES = new Set(["REACTION", "CHAT", "CHAT_HIDDEN"]);
 
 export function splitEvents(events = []) {
   const bursts = [];

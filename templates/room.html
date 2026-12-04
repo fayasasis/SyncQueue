@@ -30,6 +30,7 @@
     <button type="button" data-panel="panel-queue" aria-pressed="true">Queue</button>
     <button type="button" data-panel="panel-left" aria-pressed="false">Search</button>
     <button type="button" data-panel="panel-left" data-left-tab="crates" aria-pressed="false">Crates</button>
+    <button type="button" data-panel="panel-left" data-left-tab="chat" aria-pressed="false">Chat</button>
     <button type="button" data-panel="panel-people" aria-pressed="false">People</button>
   </nav>
 
@@ -39,6 +40,7 @@
         <button role="tab" id="ltab-search" aria-controls="lpanel-search" aria-selected="true" data-tab="search">Search</button>
         <button role="tab" id="ltab-crates" aria-controls="lpanel-crates" aria-selected="false" data-tab="crates">Crates <span class="count" id="crate-count"></span></button>
         <button role="tab" id="ltab-activity" aria-controls="lpanel-activity" aria-selected="false" data-tab="activity">Activity</button>
+        <button role="tab" id="ltab-chat" aria-controls="lpanel-chat" aria-selected="false" data-tab="chat">Chat <span class="count" id="chat-unread"></span></button>
       </div>
       <div role="tabpanel" id="lpanel-search" aria-labelledby="ltab-search">
         <form id="search-form" class="search" role="search" autocomplete="off">
@@ -56,6 +58,15 @@
       </div>
       <div role="tabpanel" id="lpanel-activity" aria-labelledby="ltab-activity" hidden>
         <ol class="activity" id="activity" reversed></ol>
+      </div>
+      <div role="tabpanel" id="lpanel-chat" aria-labelledby="ltab-chat" hidden class="chat-panel">
+        <ol class="chat-list" id="chat-list" aria-live="polite" aria-relevant="additions"></ol>
+        <p class="muted chat-empty" id="chat-empty">No messages yet. Say hi — or steer the Auto-DJ with <strong>@dj more chill</strong>.</p>
+        <form class="chat-form" id="chat-form" autocomplete="off">
+          <label for="chat-input" class="sr-only">Message the room</label>
+          <input id="chat-input" maxlength="280" placeholder="Message… or “@dj more punjabi party”" enterkeyhint="send">
+          <button class="btn btn-primary" type="submit">Send</button>
+        </form>
       </div>
     </aside>
 
