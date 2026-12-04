@@ -1,0 +1,74 @@
+# Production stack: db + web + scheduler + nginx. Only nginx publishes ports.
+# Usage on the server:  TAG=sha-abc1234 docker compose up -d
+name: syncqueue-stack
+
+x-app: &app
+  image: ghcr.io/fayasasis/syncqueue:${TAG:-latest}
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+  env_file: .env
+  environment:
+    DATABASE_URL: mysql://${MYSQL_USER:-syncqueue}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-syncqueue}
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    build: deploy/mysql
+    image: syncqueue-mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-syncqueue}
+      MYSQL_USER: ${MYSQL_USER:-syncqueue}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER:-syncqueue}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE:-syncqueue}
+      RUN_MIGRATIONS: "1"
+      RUN_COLLECTSTATIC: "1"
+    volumes:
+      - static:/app/staticfiles
+
+  scheduler:
+    <<: *app
+    command: ["sh", "deploy/scheduler/run.sh"]
+    depends_on:
+      web:
+        condition: service_healthy  # web runs the migrations
+    healthcheck:
+      disable: true
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      - web
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - static:/srv/static:ro
+      - certs:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  static:
+  certs:
+  certbot-www:
